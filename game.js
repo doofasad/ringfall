@@ -34,7 +34,7 @@
     R_IN: 0.60,             // ring radii, 1.0 = half the playfield
     R_OUT: 0.92,
     SHRINK: 0.09,           // how much the rings contract over the ramp
-    PROBE_R: 0.0246,
+    PROBE_R: 0.0330,       // the probe is the hull now, not a point
     ORB_R: 0.030,
     GRAZE_ANG: 0.110,       // extra angle beyond contact that counts as a graze
     GRAZE_PAD: 0.055,       // extra radial slack for a graze
@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.18';
+  var apiVersion = '2026-12-13.19';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -460,10 +460,10 @@
     // bodies with a lit facet; the dark outline is what separates them from the
     // field at 52px.
     var ROCK_SKINS = [
-      { crust: '#6b3320', body: '#c2381f', hot: '#ff6b2c', edge: '#ffb067' },
-      { crust: '#7a3a22', body: '#ff6b2c', hot: '#ff6b2c', edge: '#ffb067' },
-      { crust: '#5c2b1a', body: '#c2381f', hot: '#ff8a4c', edge: '#ffb067' },
-      { crust: '#4a2216', body: '#8a2a15', hot: '#ff6b2c', edge: '#ffb067' }
+      { body: '#e8722a', shade: '#b8541c', crater: '#7d3410', rim: '#ffb067', hot: '#ff6b2c' },
+      { body: '#f0803a', shade: '#c25a1e', crater: '#82380f', rim: '#ffc08a', hot: '#ff6b2c' },
+      { body: '#d2601f', shade: '#9e4516', crater: '#6e2c0c', rim: '#ffa95c', hot: '#ff6b2c' },
+      { body: '#c9561f', shade: '#933c13', crater: '#63260a', rim: '#ff9d4d', hot: '#ff6b2c' }
     ];
 
     function mixRGB(a, b, t) {
@@ -484,7 +484,7 @@
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
       var short = Math.min(W, H);
-      PX = (short / 2 - Math.max(10, short * 0.028)) * 0.88;
+      PX = (short / 2 - Math.max(8, short * 0.022)) * 0.98;
       CX = W / 2;
       CY = H / 2;
       ARENA = PX * CFG.R_OUT;
@@ -564,45 +564,42 @@
     // ---- asteroid shape, built once per shard
     function rockOf(sh) {
       if (sh._vis) { return sh._vis; }
-      var n = 9, i, k, pts = [], seed = sh.a * 37.13 + sh.ring * 11.7;
+      var n = 11, i, k, pts = [], seed = sh.a * 37.13 + sh.ring * 11.7;
       function rnd() {
         seed = (seed * 16807) % 2147483647;
         return seed / 2147483647;
       }
-      // visual scale only. Never below 1: the drawn stone is never smaller than
-      // the hit box it kills with, so a near miss always looks like one.
-      var vs = 1.16 + rnd() * 0.62;
-      // alternating long and short radii give real spikes with deep notches
-      // between them, which is what survives at 390px
+      // visual scale only, never below the hit box
+      var vs = 1.10 + rnd() * 0.40;
+      // rounded chunky body: shallow variation, no spikes
       for (i = 0; i < n; i++) {
-        var phi = (i / n) * TAU + (rnd() - 0.5) * 0.22;
-        var spike = (i % 2 === 0);
-        var j = spike ? (0.86 + rnd() * 0.20) : (0.26 + rnd() * 0.16);
-        // the half facing the ship grows points, so the silhouette comes at you
-        var lead = Math.sin(phi) < 0 ? 1.0 + 0.26 * (-Math.sin(phi)) : 1.0;
-        pts.push({ c: Math.cos(phi) * j * lead, s: Math.sin(phi) * j * lead });
+        var phi = (i / n) * TAU + (rnd() - 0.5) * 0.10;
+        var j = 0.86 + rnd() * 0.14;
+        pts.push({ c: Math.cos(phi) * j, s: Math.sin(phi) * j });
       }
-      var cracks = [], cn = 2 + Math.floor(rnd() * 2);
+      // painted craters: a dark bowl with a lit rim on one side
+      var craters = [], cn = 3 + Math.floor(rnd() * 2);
       for (i = 0; i < cn; i++) {
-        var line = [], r0 = (rnd() - 0.5) * 1.1, t0 = (rnd() - 0.5) * 1.1;
-        for (k = 0; k < 4; k++) {
-          line.push({ c: r0 + (rnd() - 0.5) * 0.50, t: t0 + (rnd() - 0.5) * 0.50 });
-        }
-        cracks.push({ pts: line, hot: 0.5 + rnd() * 0.5 });
+        craters.push({
+          r: (rnd() - 0.5) * 1.0,
+          t: (rnd() - 0.5) * 1.0,
+          s: 0.16 + rnd() * 0.16
+        });
+      }
+      // flat texture blotches, so the body is not one solid fill
+      var blot = [];
+      for (i = 0; i < 4; i++) {
+        blot.push({ r: (rnd() - 0.5) * 1.2, t: (rnd() - 0.5) * 1.2, s: 0.22 + rnd() * 0.26 });
       }
       sh._vis = {
         pts: pts,
         vs: vs,
-        cracks: cracks,
-        // small stones tumble fast, big ones roll slowly
-        spin: ((rnd() < 0.5 ? -1 : 1) * (0.8 + rnd() * 1.5)) / vs,
+        craters: craters,
+        blot: blot,
+        spin: ((rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.9)) / vs,
         phase: rnd() * TAU,
         beat: 0.7 + rnd() * 0.9,
-        skin: Math.floor(rnd() * ROCK_SKINS.length),
-        craters: [
-          { r: (rnd() - 0.5) * 0.6, t: (rnd() - 0.5) * 0.6, s: 0.20 + rnd() * 0.12 },
-          { r: (rnd() - 0.5) * 0.6, t: (rnd() - 0.5) * 0.6, s: 0.12 + rnd() * 0.10 }
-        ]
+        skin: Math.floor(rnd() * ROCK_SKINS.length)
       };
       return sh._vis;
     }
@@ -743,6 +740,42 @@
       ctx.arc(CX, CY, R, 0, TAU);
       ctx.fill();
 
+      // surface: banding, craters, limb light. It is the largest object on
+      // screen, so it carries painted detail like everything else.
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CX, CY, R, 0, TAU);
+      ctx.clip();
+
+      // horizontal banding
+      for (k = 0; k < 4; k++) {
+        ctx.globalAlpha = (k % 2 ? 0.13 : 0.09);
+        ctx.fillStyle = k % 2 ? '#2a6e9b' : '#0d2942';
+        ctx.beginPath();
+        ctx.ellipse(CX, CY - R * 0.62 + k * R * 0.40, R * 1.05, R * (0.10 + 0.03 * k), 0, 0, TAU);
+        ctx.fill();
+      }
+
+      // craters
+      for (k = 0; k < 4; k++) {
+        var pcx = CX + Math.cos(1.1 + k * 1.9) * R * 0.46;
+        var pcy = CY + Math.sin(1.1 + k * 1.9) * R * 0.44;
+        var pr2 = R * (0.11 + 0.05 * (k % 3));
+        ctx.globalAlpha = 0.30;
+        ctx.fillStyle = '#0a2338';
+        ctx.beginPath();
+        ctx.arc(pcx, pcy, pr2, 0, TAU);
+        ctx.fill();
+        ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = '#3e8fbf';
+        ctx.lineWidth = Math.max(1, R * 0.022);
+        ctx.beginPath();
+        ctx.arc(pcx, pcy, pr2, Math.PI * 0.85, Math.PI * 1.9);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
       // a soft cloud band across the lit side
       ctx.save();
       ctx.beginPath();
@@ -773,14 +806,19 @@
       }
       ctx.globalAlpha = 1;
 
-      // atmospheric rim
-      ctx.globalAlpha = 0.42;
-      ctx.strokeStyle = 'rgba(62,143,191,0.45)';
-      ctx.lineWidth = 1.2;
+      // limb light on the lit side, then the heavy outline every object shares
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = 'rgba(90,180,255,0.9)';
+      ctx.lineWidth = Math.max(1.6, R * 0.05);
+      ctx.beginPath();
+      ctx.arc(CX, CY, R * 0.99, Math.PI * 0.05, Math.PI * 0.95);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#0a1622';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(CX, CY, R, 0, TAU);
       ctx.stroke();
-      ctx.globalAlpha = 1;
     }
 
     // One cached bloom sprite, built once, drawn scaled. Never a gradient per
@@ -837,41 +875,35 @@
       var skin = ROCK_SKINS[v.skin];
       var ca = Math.cos(sh.a), sa = Math.sin(sh.a);
       var cx = CX + ca * sr * PX, cy = CY + sa * sr * PX;
-      var rPx = sh.h * PX * v.vs;          // radial half extent, visual scale only
-      var tPx = sh.w * sr * PX * v.vs;     // tangential half extent
+      var rPx = sh.h * PX * v.vs;
+      var tPx = sh.w * sr * PX * v.vs;
       var rot = v.phase + v.spin * clock;
       var cr = Math.cos(rot), srn = Math.sin(rot);
-      var i, k, p, R, T, x, y;
-      var pulse = 0.55 + 0.45 * Math.sin(clock * 1.5 * v.beat + v.phase);
+      var i, p, R, T, x, y;
       var ring = sr * PX;
+      var pulse = 0.6 + 0.4 * Math.sin(clock * 1.3 * v.beat + v.phase);
 
-      // short motion trail behind it, so the field reads as movement
-      ctx.globalAlpha = 0.16 * fade * (0.55 + 0.45 * pulse);
+      // short motion trail, and a warm bloom: warm is the danger cue
+      ctx.globalAlpha = 0.13 * fade * (0.6 + 0.4 * pulse);
       ctx.strokeStyle = skin.hot;
-      ctx.lineWidth = Math.max(1.4, rPx * 1.1);
+      ctx.lineWidth = Math.max(1.4, rPx * 1.0);
       ctx.beginPath();
-      ctx.arc(CX, CY, ring, sh.a + 0.030, sh.a + 0.115);
-      ctx.stroke();
-      ctx.globalAlpha = 0.07 * fade;
-      ctx.lineWidth = Math.max(1, rPx * 0.7);
-      ctx.beginPath();
-      ctx.arc(CX, CY, ring, sh.a + 0.105, sh.a + 0.185);
+      ctx.arc(CX, CY, ring, sh.a + 0.030, sh.a + 0.110);
       ctx.stroke();
 
-      // warm bloom: hot means danger, and at 390px the bloom is what says so
-      var bloom = ctx.createRadialGradient(cx, cy, rPx * 0.5, cx, cy, Math.max(rPx, tPx) * 1.55);
-      bloom.addColorStop(0, 'rgba(255,107,44,' + (0.13 * fade * (0.7 + 0.3 * pulse)) + ')');
-      bloom.addColorStop(0.6, 'rgba(255,107,44,' + (0.04 * fade) + ')');
+      var bloom = ctx.createRadialGradient(cx, cy, rPx * 0.6, cx, cy, Math.max(rPx, tPx) * 1.7);
+      bloom.addColorStop(0, 'rgba(255,107,44,' + (0.14 * fade * (0.7 + 0.3 * pulse)) + ')');
+      bloom.addColorStop(0.6, 'rgba(255,107,44,' + (0.05 * fade) + ')');
       bloom.addColorStop(1, 'rgba(255,107,44,0)');
       ctx.globalAlpha = 1;
       ctx.fillStyle = bloom;
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(rPx, tPx) * 1.55, 0, TAU);
+      ctx.arc(cx, cy, Math.max(rPx, tPx) * 1.7, 0, TAU);
       ctx.fill();
 
-      // crust
-      ctx.globalAlpha = 0.98 * fade;
-      ctx.fillStyle = skin.crust;
+      // body
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = skin.body;
       ctx.beginPath();
       for (i = 0; i < v.pts.length; i++) {
         p = v.pts[i];
@@ -884,79 +916,49 @@
       ctx.closePath();
       ctx.fill();
 
-      // lit facet on the planet side
-      ctx.globalAlpha = (0.30 + 0.22 * pulse) * fade;
-      ctx.fillStyle = skin.body;
-      ctx.beginPath();
-      var firstFacet = true;
-      for (i = 0; i < v.pts.length; i++) {
-        p = v.pts[i];
-        R = p.c * rPx;
-        T = p.s * tPx;
-        if (R > 0) { continue; }
-        x = cx + ca * (R * cr - T * srn) - sa * (R * srn + T * cr);
-        y = cy + sa * (R * cr - T * srn) + ca * (R * srn + T * cr);
-        if (firstFacet) { ctx.moveTo(x, y); firstFacet = false; } else { ctx.lineTo(x, y); }
-      }
-      ctx.closePath();
-      ctx.fill();
-
-      // craters
-      ctx.globalAlpha = 0.85 * fade;
-      ctx.fillStyle = '#160b07';
-      for (i = 0; i < v.craters.length; i++) {
-        var cr2 = v.craters[i];
-        R = cr2.r * rPx;
-        T = cr2.t * tPx;
-        x = cx + ca * (R * cr - T * srn) - sa * (R * srn + T * cr);
-        y = cy + sa * (R * cr - T * srn) + ca * (R * srn + T * cr);
-        ctx.beginPath();
-        ctx.arc(x, y, Math.max(0.9, cr2.s * Math.min(rPx, tPx)), 0, TAU);
-        ctx.fill();
-      }
-
-      // molten cracks: a wide soft pass then a thin bright one, so the crust
-      // reads as glowing from inside rather than painted on
-      for (i = 0; i < v.cracks.length; i++) {
-        var crk = v.cracks[i], lit = (0.45 + 0.55 * pulse) * crk.hot;
-        for (k = 0; k < 2; k++) {
-          ctx.globalAlpha = (k === 0 ? 0.30 : 0.95) * lit * fade;
-          ctx.strokeStyle = k === 0 ? skin.hot : skin.edge;
-          ctx.lineWidth = k === 0 ? Math.max(3.0, rPx * 0.55) : Math.max(1.4, rPx * 0.16);
+      g_save: {
+        ctx.save();
+        ctx.clip();
+        // painted texture blotches
+        ctx.fillStyle = skin.shade;
+        ctx.globalAlpha = 0.42 * fade;
+        for (i = 0; i < v.blot.length; i++) {
+          p = v.blot[i];
+          R = p.r * rPx;
+          T = p.t * tPx;
+          x = cx + ca * (R * cr - T * srn) - sa * (R * srn + T * cr);
+          y = cy + sa * (R * cr - T * srn) + ca * (R * srn + T * cr);
           ctx.beginPath();
-          for (var q = 0; q < crk.pts.length; q++) {
-            p = crk.pts[q];
-            R = p.c * rPx;
-            T = p.s * tPx;
-            x = cx + ca * (R * cr - T * srn) - sa * (R * srn + T * cr);
-            y = cy + sa * (R * cr - T * srn) + ca * (R * srn + T * cr);
-            if (q === 0) { ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
-          }
+          ctx.ellipse(x, y, Math.max(1.2, p.s * rPx), Math.max(1, p.s * tPx * 0.8), rot, 0, TAU);
+          ctx.fill();
+        }
+        // craters: dark bowl, lit rim on the upper side
+        for (i = 0; i < v.craters.length; i++) {
+          p = v.craters[i];
+          R = p.r * rPx;
+          T = p.t * tPx;
+          x = cx + ca * (R * cr - T * srn) - sa * (R * srn + T * cr);
+          y = cy + sa * (R * cr - T * srn) + ca * (R * srn + T * cr);
+          var rr2 = Math.max(1.4, p.s * Math.min(rPx, tPx));
+          ctx.globalAlpha = 0.95 * fade;
+          ctx.fillStyle = skin.crater;
+          ctx.beginPath();
+          ctx.ellipse(x, y, rr2, rr2 * 0.82, rot, 0, TAU);
+          ctx.fill();
+          ctx.globalAlpha = 0.8 * fade;
+          ctx.strokeStyle = skin.rim;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.ellipse(x, y, rr2, rr2 * 0.82, rot, Math.PI * 0.95, Math.PI * 1.95);
           ctx.stroke();
         }
+        ctx.restore();
       }
 
-      // hot leading face, the side the ship runs into
-      ctx.globalAlpha = (0.6 + 0.4 * pulse) * fade;
-      ctx.strokeStyle = skin.edge;
-      ctx.lineWidth = 2.1;
-      ctx.beginPath();
-      var led = false;
-      for (i = 0; i < v.pts.length; i++) {
-        p = v.pts[i];
-        R = p.c * rPx;
-        T = p.s * tPx;
-        if (T > -tPx * 0.10) { continue; }
-        x = cx + ca * (R * cr - T * srn) - sa * (R * srn + T * cr);
-        y = cy + sa * (R * cr - T * srn) + ca * (R * srn + T * cr);
-        if (!led) { ctx.moveTo(x, y); led = true; } else { ctx.lineTo(x, y); }
-      }
-      if (led) { ctx.stroke(); }
-
-      // dark outline last: the hard edge that holds the shape at 52px
+      // one heavy outline, 3px at display size, same as the ship
       ctx.globalAlpha = fade;
-      ctx.strokeStyle = '#120806';
-      ctx.lineWidth = 1.7;
+      ctx.strokeStyle = '#1a0e08';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       for (i = 0; i < v.pts.length; i++) {
         p = v.pts[i];
@@ -968,18 +970,6 @@
       }
       ctx.closePath();
       ctx.stroke();
-
-      // embers shedding off the leading edge
-      for (k = 0; k < 3; k++) {
-        var ph = (clock * (0.5 + 0.14 * k) + v.phase + k * 0.41) % 1;
-        var ea = sh.a - 0.02 - ph * 0.085;
-        var er = ring + (k - 1) * tPx * 0.55;
-        ctx.globalAlpha = (1 - ph) * 0.85 * fade;
-        ctx.fillStyle = k === 1 ? skin.edge : skin.hot;
-        ctx.beginPath();
-        ctx.arc(CX + Math.cos(ea) * er, CY + Math.sin(ea) * er, 1.3, 0, TAU);
-        ctx.fill();
-      }
       ctx.globalAlpha = 1;
     }
 
@@ -1041,7 +1031,7 @@
         ctx.fillStyle = '#24507a';
         ctx.fill();
         ctx.strokeStyle = '#0a1119';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 2.4;
         ctx.stroke();
         ctx.globalAlpha = 0.75 * fade;
         ctx.strokeStyle = '#6fa8d8';
@@ -1065,7 +1055,7 @@
       ctx.fillStyle = '#8fa6bf';
       ctx.fill();
       ctx.strokeStyle = '#0a1119';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 3;
       ctx.stroke();
 
       // red rim light just inside the outline: the hull itself says danger,
@@ -1163,8 +1153,11 @@
       ctx.rect(-r * 0.62, -r * 0.62, r * 1.24, r * 1.24);
       ctx.fill();
       ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#0a1a14';
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.strokeStyle = '#4ade80';
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.2;
       ctx.stroke();
       ctx.restore();
 
@@ -1180,34 +1173,34 @@
     // scaled down when drawn, so the silhouette is antialiased instead of ragged.
     var ship = null;
     var plumeLen = 0.60;
-    var SHIP_UW = 2.12, SHIP_UH = 1.32, SHIP_SS = 6;
+    var SHIP_UW = 2.16, SHIP_UH = 1.56, SHIP_SS = 6;
+    var SHIP_SCALE = 1.42;          // cartoon proportions, not a dart
 
+    // Chunky cartoon jet: fat fuselage, rounded nose, big canopy, thick swept
+    // wings, tail fins. One closed path so the outline follows it exactly.
     function hullPath(g) {
       g.beginPath();
-      g.moveTo(1.00, 0);
-      g.lineTo(0.74, 0.115);
-      g.lineTo(0.44, 0.175);
-      g.lineTo(0.12, 0.215);
-      g.lineTo(-0.02, 0.395);
-      g.lineTo(-0.26, 0.545);
-      g.lineTo(-0.48, 0.545);
-      g.lineTo(-0.42, 0.250);
-      g.lineTo(-0.72, 0.220);
-      g.lineTo(-0.95, 0.170);
-      g.lineTo(-1.00, 0.070);
-      g.lineTo(-0.74, 0.050);
-      g.lineTo(-0.64, 0.00);
-      g.lineTo(-0.74, -0.050);
-      g.lineTo(-1.00, -0.070);
-      g.lineTo(-0.95, -0.170);
-      g.lineTo(-0.72, -0.220);
-      g.lineTo(-0.42, -0.250);
-      g.lineTo(-0.48, -0.545);
-      g.lineTo(-0.26, -0.545);
-      g.lineTo(-0.02, -0.395);
-      g.lineTo(0.12, -0.215);
-      g.lineTo(0.44, -0.175);
-      g.lineTo(0.74, -0.115);
+      g.moveTo(0.98, 0);
+      g.quadraticCurveTo(0.98, 0.17, 0.84, 0.22);
+      g.lineTo(0.58, 0.27);
+      g.lineTo(0.38, 0.35);
+      g.lineTo(0.06, 0.58);
+      g.lineTo(-0.26, 0.62);
+      g.lineTo(-0.34, 0.40);
+      g.lineTo(-0.58, 0.33);
+      g.lineTo(-0.80, 0.31);
+      g.lineTo(-0.94, 0.20);
+      g.quadraticCurveTo(-1.00, 0.10, -1.00, 0);
+      g.quadraticCurveTo(-1.00, -0.10, -0.94, -0.20);
+      g.lineTo(-0.80, -0.31);
+      g.lineTo(-0.58, -0.33);
+      g.lineTo(-0.34, -0.40);
+      g.lineTo(-0.26, -0.62);
+      g.lineTo(0.06, -0.58);
+      g.lineTo(0.38, -0.35);
+      g.lineTo(0.58, -0.27);
+      g.lineTo(0.84, -0.22);
+      g.quadraticCurveTo(0.98, -0.17, 0.98, 0);
       g.closePath();
     }
 
@@ -1224,110 +1217,80 @@
       g.lineJoin = 'round';
       g.lineCap = 'round';
 
-      // saturated two-tone hull, lit from the planet side (+y is the planet side)
-      var grad = g.createLinearGradient(0, -0.62, 0, 0.62);
-      grad.addColorStop(0, '#154a80');
-      grad.addColorStop(0.42, '#2f86e8');
-      grad.addColorStop(0.78, '#5bb8ff');
-      grad.addColorStop(1, '#7fd0ff');
+      // flat saturated cartoon fills: bright yellow body, cream top light,
+      // deep amber underside. No gradients on the body itself.
       hullPath(g);
-      g.fillStyle = grad;
+      g.fillStyle = '#ffc93c';
       g.fill();
 
       g.save();
       hullPath(g);
       g.clip();
 
-      // shadow-side wing panel, so the two wings read apart
-      g.globalAlpha = 0.34;
-      g.fillStyle = '#0b2440';
+      // underside band, flat
+      g.fillStyle = '#e2951b';
       g.beginPath();
-      g.moveTo(0.10, -0.22);
-      g.lineTo(-0.46, -0.55);
-      g.lineTo(-0.44, -0.24);
-      g.lineTo(0.10, -0.06);
+      g.rect(-1.2, 0.12, 2.4, 0.7);
+      g.fill();
+
+      // cream spine
+      g.fillStyle = '#ffeaa0';
+      g.beginPath();
+      g.moveTo(0.92, 0);
+      g.lineTo(0.52, 0.12);
+      g.lineTo(-0.30, 0.14);
+      g.lineTo(-0.30, -0.14);
+      g.lineTo(0.52, -0.12);
       g.closePath();
       g.fill();
 
-      // wingtip blocks: the mass that still reads as a wing at 52px
-      g.globalAlpha = 1;
-      g.fillStyle = '#8fd8ff';
+      // wing panels: a flat darker yellow so the wings read as separate planes
+      g.fillStyle = '#f2a91f';
       g.beginPath();
-      g.moveTo(-0.24, 0.545); g.lineTo(-0.48, 0.545); g.lineTo(-0.44, 0.44); g.lineTo(-0.26, 0.42);
+      g.moveTo(0.02, 0.56); g.lineTo(-0.26, 0.62); g.lineTo(-0.33, 0.40); g.lineTo(0.06, 0.34);
       g.closePath(); g.fill();
       g.beginPath();
-      g.moveTo(-0.24, -0.545); g.lineTo(-0.48, -0.545); g.lineTo(-0.44, -0.44); g.lineTo(-0.26, -0.42);
+      g.moveTo(0.02, -0.56); g.lineTo(-0.26, -0.62); g.lineTo(-0.33, -0.40); g.lineTo(0.06, -0.34);
       g.closePath(); g.fill();
 
-      // panel lines
+      // panel lines, thin and few
       g.globalAlpha = 0.55;
-      g.strokeStyle = '#9fb0c4';
-      g.lineWidth = 0.040;
-      var lines = [
-        [0.30, 0.13, -0.50, 0.15],
-        [0.30, -0.13, -0.50, -0.15],
-        [-0.30, 0.20, -0.30, 0.52],
-        [-0.30, -0.20, -0.30, -0.52],
-        [-0.66, 0.07, -0.66, 0.21],
-        [-0.66, -0.07, -0.66, -0.21]
-      ];
-      var i;
-      for (i = 0; i < lines.length; i++) {
-        g.beginPath();
-        g.moveTo(lines[i][0], lines[i][1]);
-        g.lineTo(lines[i][2], lines[i][3]);
-        g.stroke();
-      }
-
-      // service hatch
-      g.globalAlpha = 0.5;
-      g.lineWidth = 0.036;
-      g.strokeRect(0.14, -0.06, 0.13, 0.12);
-
-      // engine housing
-      g.globalAlpha = 1;
-      g.fillStyle = '#0b1a26';
-      g.beginPath();
-      g.moveTo(-0.62, 0.075); g.lineTo(-0.96, 0.105);
-      g.lineTo(-0.96, -0.105); g.lineTo(-0.62, -0.075);
-      g.closePath(); g.fill();
-      g.strokeStyle = '#7fe3ff';
-      g.globalAlpha = 0.85;
+      g.strokeStyle = '#8a5a06';
       g.lineWidth = 0.030;
-      g.beginPath(); g.moveTo(-0.66, 0); g.lineTo(-0.92, 0); g.stroke();
+      g.beginPath(); g.moveTo(0.34, 0.26); g.lineTo(-0.52, 0.30); g.stroke();
+      g.beginPath(); g.moveTo(0.34, -0.26); g.lineTo(-0.52, -0.30); g.stroke();
+      g.globalAlpha = 1;
+
+      // engine block at the tail
+      g.fillStyle = '#3a2a10';
+      g.beginPath();
+      g.moveTo(-0.66, 0.20); g.lineTo(-0.98, 0.24); g.lineTo(-0.98, -0.24); g.lineTo(-0.66, -0.20);
+      g.closePath(); g.fill();
       g.restore();
 
-      // canopy: the character. Big, glazed, hard dark frame.
+      // canopy: big, glazed, dark-framed. This is what makes it read as a character.
       g.globalAlpha = 1;
       g.save();
-      g.translate(0.30, 0);
-      var cg = g.createLinearGradient(0, -0.16, 0, 0.16);
-      cg.addColorStop(0, '#1b6fa8');
-      cg.addColorStop(0.55, '#56c8ff');
-      cg.addColorStop(1, '#bdefff');
+      g.translate(0.34, 0);
       g.beginPath();
-      g.ellipse(0, 0, 0.255, 0.150, 0, 0, TAU);
-      g.fillStyle = cg;
+      g.ellipse(0, 0, 0.30, 0.19, 0, 0, TAU);
+      g.fillStyle = '#56c8ff';
       g.fill();
-      g.strokeStyle = COL.ink;
-      g.lineWidth = 0.048;
+      g.strokeStyle = '#1a0e08';
+      g.lineWidth = 0.055;
       g.stroke();
       g.globalAlpha = 0.95;
       g.fillStyle = '#ffffff';
       g.beginPath();
-      g.ellipse(0.075, -0.045, 0.078, 0.032, -0.35, 0, TAU);
-      g.fill();
-      g.globalAlpha = 0.35;
-      g.beginPath();
-      g.ellipse(-0.070, 0.048, 0.055, 0.020, -0.35, 0, TAU);
+      g.ellipse(0.09, -0.055, 0.10, 0.042, -0.35, 0, TAU);
       g.fill();
       g.restore();
 
-      // dark outline baked into the sprite: 1.5px at display size at any size.
+      // one heavy outline, 3px at display size, whatever the display size is
       g.globalAlpha = 1;
       hullPath(g);
-      g.strokeStyle = COL.ink;
-      g.lineWidth = 1.5 / displayL;
+      g.strokeStyle = '#1a0e08';
+      g.lineWidth = 3 / displayL;
       g.stroke();
 
       ship = { canvas: cv, L: displayL, uw: SHIP_UW, uh: SHIP_UH };
@@ -1335,7 +1298,7 @@
     }
 
     function drawShip(s, angle, rad) {
-      var L = PX * 0.151;
+      var L = PX * 0.151 * SHIP_SCALE;
       if (!ship || Math.abs(ship.L - L) > 0.02) { buildShip(L); }
 
       var x = xOf(angle, rad), y = yOf(angle, rad);
@@ -1413,12 +1376,12 @@
       ctx.globalAlpha = 0.30 + 0.70 * blink;
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-0.46, 0.540, 0.048, 0, TAU);
+      ctx.arc(-0.16, 0.585, 0.048, 0, TAU);
       ctx.fill();
       ctx.globalAlpha = 0.30 + 0.70 * (1 - blink);
       ctx.fillStyle = '#7fe3ff';
       ctx.beginPath();
-      ctx.arc(-0.46, -0.540, 0.048, 0, TAU);
+      ctx.arc(-0.16, -0.585, 0.048, 0, TAU);
       ctx.fill();
 
       if (hullFlash > 0) {
