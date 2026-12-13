@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.20';
+  var apiVersion = '2026-12-13.21';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -1554,7 +1554,7 @@
       drawHud(s);
 
       if (flash > 0) {
-        ctx.globalAlpha = flash * 0.14;
+        ctx.globalAlpha = flash * 0.07;
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, W, H);
         ctx.globalAlpha = 1;
