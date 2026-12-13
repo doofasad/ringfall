@@ -91,6 +91,7 @@
     var rnd = mulberry32(opts.seed === undefined ? 1 : opts.seed);
 
     var s, lastShard, runLen, genA, prevAngle, prevR;
+    var best = opts.best || 0;   // survives resets; the run's own state does not
 
     function hitAng(sh, r) { return sh.w + CFG.PROBE_R / r; }
 
@@ -119,7 +120,7 @@
         orbsGot: 0,
         baitGot: 0,
         flips: 0,
-        best: opts.best || 0,
+        best: best,
         newBest: false,
         hitShard: null,
         gapLog: []
@@ -194,7 +195,7 @@
     // the probe is moving to, reached by crossing early, and is worth little.
     function placeOrb(shard, w, wide, rIn, rOut) {
       var prev = shard.prev;
-      if (!prev) { return; }
+      if (!prev || rnd() > 0.62) { return; }
       var rr = shard.ring === 1 ? rOut : rIn;
       var prevRr = prev.ring === 1 ? rOut : rIn;
       var hitA = shard.w + CFG.PROBE_R / rr;
@@ -239,7 +240,7 @@
       s.running = false;
       s.deadT = 0;
       s.hitShard = shard;
-      if (s.score > s.best) { s.best = Math.floor(s.score); s.newBest = true; }
+      if (s.score > best) { best = Math.floor(s.score); s.best = best; s.newBest = true; }
     }
 
     function flip() {
@@ -345,6 +346,7 @@
     sim.prevAngle = function () { return prevAngle; };
     sim.prevR = function () { return prevR; };
     sim.CFG = CFG;
+    sim.best = function () { return best; };
     sim.omegaAt = omegaAt;
     sim.reactionAt = reactionAt;
 
@@ -367,8 +369,8 @@
 
     var COL = {
       field: '#07080c',
-      ring: 'rgba(255,255,255,0.085)',
-      ringHot: 'rgba(255,255,255,0.20)',
+      ring: 'rgba(255,255,255,0.13)',
+      ringHot: 'rgba(255,255,255,0.34)',
       accent: '#ff6a3d',
       accentDim: 'rgba(255,106,61,0.55)',
       probe: '#f4f8ff',
@@ -384,7 +386,7 @@
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      PX = Math.min(W, H) / 2 - Math.max(8, Math.min(W, H) * 0.028);
+      PX = Math.min(W, H) / 2 - Math.max(6, Math.min(W, H) * 0.016);
       CX = W / 2;
       CY = H / 2;
 
@@ -454,7 +456,7 @@
         ctx.beginPath();
         ctx.arc(CX, CY, ringRad[i] * PX, 0, TAU);
         ctx.strokeStyle = (i === active && s.running) ? COL.ringHot : COL.ring;
-        ctx.lineWidth = (i === active && s.running) ? 1.6 : 1;
+        ctx.lineWidth = (i === active && s.running) ? 2 : 1;
         ctx.stroke();
       }
 
@@ -466,9 +468,9 @@
         var fade = clamp(Math.min(edge + CFG.DESPAWN + 0.1, CFG.LOOKAHEAD - edge + 0.4), 0, 1);
         if (fade <= 0) { continue; }
         var wA = sh.w;
-        var ax = xOf(sh.a + wA, rr), ay = yOf(sh.a + wA, rr);
-        var bx = xOf(sh.a - wA, rr - sh.h), by = yOf(sh.a - wA, rr - sh.h);
-        var cx2 = xOf(sh.a - wA, rr + sh.h), cy2 = yOf(sh.a - wA, rr + sh.h);
+        var ax = xOf(sh.a - wA, rr), ay = yOf(sh.a - wA, rr);
+        var bx = xOf(sh.a + wA, rr - sh.h), by = yOf(sh.a + wA, rr - sh.h);
+        var cx2 = xOf(sh.a + wA, rr + sh.h), cy2 = yOf(sh.a + wA, rr + sh.h);
         ctx.globalAlpha = 0.92 * fade;
         ctx.fillStyle = COL.accent;
         ctx.beginPath();
@@ -484,13 +486,13 @@
         o = s.orbs[i];
         var orr = o.ring === 1 ? s.rOut : s.rIn;
         var ox = xOf(o.a, orr), oy = yOf(o.a, orr);
-        var orbR = CFG.ORB_R * PX * (o.bait ? 1.12 : 1);
-        ctx.globalAlpha = 0.16;
+        var orbR = CFG.ORB_R * PX * (o.bait ? 1.15 : 0.78);
+        ctx.globalAlpha = o.bait ? 0.18 : 0.10;
         ctx.fillStyle = COL.orb;
         ctx.beginPath();
         ctx.arc(ox, oy, orbR * 2.3, 0, TAU);
         ctx.fill();
-        ctx.globalAlpha = 0.95;
+        ctx.globalAlpha = o.bait ? 0.95 : 0.62;
         ctx.beginPath();
         ctx.arc(ox, oy, orbR, 0, TAU);
         ctx.fill();
@@ -585,7 +587,7 @@
       }
 
       if (!s.running) {
-        ctx.fillStyle = 'rgba(5,6,9,0.62)';
+        ctx.fillStyle = 'rgba(5,6,9,0.45)';
         ctx.fillRect(0, 0, W, H);
         ctx.textAlign = 'center';
         ctx.fillStyle = COL.text;
