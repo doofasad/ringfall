@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.10';
+  var apiVersion = '2026-12-13.11';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -439,27 +439,38 @@
     var seenGraze = null, seenPickup = null, seenDead = false;
     var clock = 0;
 
+    // One palette. Glowing = collectable, matte = stone. Nothing else carries
+    // colour: the world is blue, the player is blue, the stones are warm.
     var COL = {
       field: '#05070d',
-      gold: '#ffc46b',
-      goldHot: '#fff0cf',
-      ice: '#9fe8ff',
-      rock: '#96705a',
-      rockDark: '#5c4335',
-      hull: '#eef5ff',
-      dim: 'rgba(255,255,255,0.34)'
+      lane: '#2a3a50',
+      laneHot: '#3d5472',
+      planet: '#12324f',
+      limb: '#3e8fbf',
+      atmo: '#5ab4ff',
+      cell: '#4ade80',
+      mult: '#ffc857',
+      best: '#7c8da3',
+      ink: '#08101a',
+      stoneHot: '#ff8a4c'
     };
+
+    // Four stone skins: orange, rust red, grey-brown, and one darker one. Matte
+    // bodies with a lit facet; the dark outline is what separates them from the
+    // field at 52px.
+    var ROCK_SKINS = [
+      { body: '#c4572a', dark: '#7e3318', facet: '#e8823f' },
+      { body: '#a03a2a', dark: '#5e2116', facet: '#c85c3e' },
+      { body: '#6e6156', dark: '#3b332c', facet: '#948577' },
+      { body: '#3e3a38', dark: '#1d1a19', facet: '#5c554f' }
+    ];
 
     function mixRGB(a, b, t) {
       return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * t) + ',' +
                       Math.round(a[1] + (b[1] - a[1]) * t) + ',' +
                       Math.round(a[2] + (b[2] - a[2]) * t) + ')';
     }
-    var M_COLD = [150, 170, 190], M_MID = [130, 225, 255], M_HOT = [255, 205, 130];
-    function multColor(m) {
-      var t = clamp((m - 1) / (CFG.MULT_MAX - 1), 0, 1);
-      return t < 0.5 ? mixRGB(M_COLD, M_MID, t * 2) : mixRGB(M_MID, M_HOT, (t - 0.5) * 2);
-    }
+    function multColor(m) { return COL.mult; }
     function multT(m) { return clamp((m - 1) / (CFG.MULT_MAX - 1), 0, 1); }
 
     // ---- layout
@@ -481,9 +492,9 @@
       HUDMODE = BAND >= 62 ? 'band' : (SIDEB >= 74 ? 'side' : 'centre');
 
       bgGrad = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.72);
-      bgGrad.addColorStop(0, '#0c1220');
-      bgGrad.addColorStop(0.45, '#070b14');
-      bgGrad.addColorStop(1, '#03050a');
+      bgGrad.addColorStop(0, '#0a0f18');
+      bgGrad.addColorStop(0.45, '#05070d');
+      bgGrad.addColorStop(1, '#03040a');
 
       vigGrad = ctx.createRadialGradient(CX, CY, ARENA * 0.62, CX, CY, Math.max(W, H) * 0.8);
       vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
@@ -502,15 +513,14 @@
       planetKey = key;
       var lx = CX - R * 0.32, ly = CY - R * 0.36;
       planetGrad = ctx.createRadialGradient(lx, ly, R * 0.05, CX + R * 0.10, CY + R * 0.12, R * 1.18);
-      planetGrad.addColorStop(0, '#8cc6e6');
-      planetGrad.addColorStop(0.22, '#5d9cbf');
-      planetGrad.addColorStop(0.48, '#2a5c7c');
-      planetGrad.addColorStop(0.74, '#0d2233');
-      planetGrad.addColorStop(1, '#03060b');
+      planetGrad.addColorStop(0, '#1c4a70');
+      planetGrad.addColorStop(0.42, '#12324f');
+      planetGrad.addColorStop(0.82, '#0e2942');
+      planetGrad.addColorStop(1, '#0a1f33');
       atmoGrad = ctx.createRadialGradient(CX, CY, R * 0.94, CX, CY, R * 1.30);
-      atmoGrad.addColorStop(0, 'rgba(130,215,255,0.34)');
-      atmoGrad.addColorStop(0.5, 'rgba(90,170,235,0.12)');
-      atmoGrad.addColorStop(1, 'rgba(70,140,220,0)');
+      atmoGrad.addColorStop(0, 'rgba(90,180,255,0.35)');
+      atmoGrad.addColorStop(0.5, 'rgba(90,180,255,0.12)');
+      atmoGrad.addColorStop(1, 'rgba(90,180,255,0)');
     }
 
     // ---- starfield
@@ -567,6 +577,7 @@
         pts: pts,
         spin: (rnd() - 0.5) * 1.5,
         phase: rnd() * TAU,
+        skin: Math.floor(rnd() * ROCK_SKINS.length),
         craters: [
           { r: (rnd() - 0.5) * 0.7, t: (rnd() - 0.5) * 0.7, s: 0.26 + rnd() * 0.14 },
           { r: (rnd() - 0.5) * 0.7, t: (rnd() - 0.5) * 0.7, s: 0.16 + rnd() * 0.12 }
@@ -588,7 +599,7 @@
           life: 1, size: 1.1 + Math.random() * 1.5
         });
       }
-      waves.push({ x: x, y: y, r: 4, to: 24, life: 1, color: COL.gold, width: 1.2 });
+      waves.push({ x: x, y: y, r: 4, to: 24, life: 1, color: 'rgba(255,255,255,0.85)', width: 1.2 });
       var sx = xOf(s.angle, s.r), sy = yOf(s.angle, s.r);
       streaks.push({ x: sx, y: sy, ang: s.angle + Math.PI / 2, life: 1 });
       hullFlash = 1;
@@ -599,7 +610,7 @@
       var x = xOf(o.a, ring), y = yOf(o.a, ring);
       waves.push({
         x: x, y: y, r: 5, to: o.bait ? 46 : 30, life: 1,
-        color: o.bait ? COL.ice : 'rgba(220,245,255,0.85)', width: o.bait ? 2 : 1.2
+        color: o.bait ? 'rgba(74,222,128,0.95)' : 'rgba(160,255,200,0.8)', width: o.bait ? 2 : 1.2
       });
     }
 
@@ -614,7 +625,7 @@
           life: 1, size: 1.2 + Math.random() * 2.0
         });
       }
-      waves.push({ x: x, y: y, r: 6, to: PX * 0.55, life: 1, color: COL.gold, width: 2.2 });
+      waves.push({ x: x, y: y, r: 6, to: PX * 0.55, life: 1, color: 'rgba(255,255,255,0.9)', width: 2.2 });
       waves.push({ x: x, y: y, r: 2, to: PX * 0.24, life: 1, color: 'rgba(220,245,255,0.9)', width: 1.6 });
     }
 
@@ -679,7 +690,7 @@
         y = CY + Math.sin(a) * p.rad * PX;
         if (x < -4 || x > W + 4 || y < -4 || y > H + 4) { continue; }
         ctx.globalAlpha = p.alpha * (0.72 + 0.28 * Math.sin(clock * p.tw + p.phase));
-        ctx.fillStyle = p.layer === 2 ? '#e8f4ff' : '#c8d8ea';
+        ctx.fillStyle = p.layer === 2 ? 'rgba(255,255,255,0.85)' : 'rgba(226,236,248,0.55)';
         ctx.fillRect(x, y, p.size, p.size);
       }
       ctx.globalAlpha = 1;
@@ -705,7 +716,7 @@
       ctx.arc(CX, CY, R, 0, TAU);
       ctx.clip();
       ctx.globalAlpha = 0.07;
-      ctx.strokeStyle = '#dff2ff';
+      ctx.strokeStyle = 'rgba(62,143,191,0.95)';
       ctx.lineWidth = R * 0.20;
       ctx.beginPath();
       ctx.arc(CX, CY - R * 0.30, R * 0.98, 0.30, Math.PI - 0.35);
@@ -719,7 +730,7 @@
 
       // atmospheric rim
       ctx.globalAlpha = 0.42;
-      ctx.strokeStyle = 'rgba(150,220,255,0.55)';
+      ctx.strokeStyle = 'rgba(62,143,191,0.45)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(CX, CY, R, 0, TAU);
@@ -734,17 +745,17 @@
     function drawLane(r, hot, heat) {
       var pr = r * PX;
       ctx.setLineDash([]);
-      ctx.globalAlpha = hot ? 0.075 : 0.040;
-      ctx.strokeStyle = hot ? 'rgba(170,225,255,0.9)' : 'rgba(150,190,230,0.9)';
+      ctx.globalAlpha = hot ? 0.30 : 0.16;
+      ctx.strokeStyle = hot ? COL.laneHot : COL.lane;
       ctx.lineWidth = 7;
       ctx.beginPath();
       ctx.arc(CX, CY, pr, 0, TAU);
       ctx.stroke();
 
       ctx.setLineDash([2, 8 - 3.2 * heat]);
-      ctx.globalAlpha = hot ? 0.72 : 0.34;
-      ctx.strokeStyle = hot ? 'rgba(190,235,255,0.9)' : 'rgba(160,195,230,0.85)';
-      ctx.lineWidth = 1.2;
+      ctx.globalAlpha = hot ? 1 : 0.55;
+      ctx.strokeStyle = hot ? COL.laneHot : COL.lane;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.arc(CX, CY, pr, 0, TAU);
       ctx.stroke();
@@ -765,15 +776,11 @@
       var rot = v.phase + v.spin * clock;
       var cr = Math.cos(rot), srn = Math.sin(rot);
       var i, p, R, T, x, y;
+      var skin = ROCK_SKINS[v.skin];
 
-      ctx.globalAlpha = 0.14 * fade;
-      ctx.fillStyle = COL.rock;
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(rPx, tPx) * 1.9, 0, TAU);
-      ctx.fill();
-
+      // matte: no halo, no bloom. The stone is a solid shape with a dark edge.
       ctx.globalAlpha = 0.96 * fade;
-      ctx.fillStyle = mixRGB([92,67,53], [116,66,46], heatOf(s));
+      ctx.fillStyle = skin.body;
       ctx.beginPath();
       for (i = 0; i < v.pts.length; i++) {
         p = v.pts[i];
@@ -785,14 +792,9 @@
       }
       ctx.closePath();
       ctx.fill();
-      ctx.globalAlpha = 0.52 * fade;
-      ctx.strokeStyle = 'rgba(214,172,140,0.95)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
       // lit facet on the planet side
-      ctx.globalAlpha = 0.42 * fade;
-      ctx.fillStyle = '#c08f6d';
+      ctx.globalAlpha = 0.85 * fade;
+      ctx.fillStyle = skin.facet;
       ctx.beginPath();
       var firstFacet = true;
       for (i = 0; i < v.pts.length; i++) {
@@ -808,8 +810,8 @@
       ctx.fill();
 
       // craters
-      ctx.globalAlpha = 0.45 * fade;
-      ctx.fillStyle = '#3a2a20';
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.fillStyle = skin.dark;
       for (i = 0; i < v.craters.length; i++) {
         var cr2 = v.craters[i];
         R = cr2.r * rPx;
@@ -822,9 +824,9 @@
       }
 
       // hot leading face, the side the ship runs into
-      ctx.globalAlpha = 0.85 * fade;
-      ctx.strokeStyle = '#ff8f4a';
-      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.95 * fade;
+      ctx.strokeStyle = COL.stoneHot;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       var led = false;
       for (i = 0; i < v.pts.length; i++) {
@@ -838,22 +840,21 @@
       }
       if (led) { ctx.stroke(); }
 
-      // sunward rim highlight on the inner edge
-      ctx.globalAlpha = 0.62 * fade;
-      ctx.strokeStyle = 'rgba(255,226,176,0.9)';
-      ctx.lineWidth = 1.2;
+      // dark outline last, so the stone keeps a hard edge against the field
+      ctx.globalAlpha = 1 * fade;
+      ctx.strokeStyle = COL.ink;
+      ctx.lineWidth = 1.7;
       ctx.beginPath();
-      var started = false;
       for (i = 0; i < v.pts.length; i++) {
         p = v.pts[i];
         R = p.c * rPx;
         T = p.s * tPx;
-        if (R > -rPx * 0.10) { continue; }
         x = cx + ca * (R * cr - T * srn) - sa * (R * srn + T * cr);
         y = cy + sa * (R * cr - T * srn) + ca * (R * srn + T * cr);
-        if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
+        if (i === 0) { ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
       }
-      if (started) { ctx.stroke(); }
+      ctx.closePath();
+      ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
@@ -863,22 +864,25 @@
       var pulse = 1 + 0.14 * Math.sin(clock * 4.2 + o.a * 3);
       var r = CFG.ORB_R * PX * (o.bait ? 1.50 : 1.15) * pulse;
 
-      var halo = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 2.1);
-      halo.addColorStop(0, o.bait ? 'rgba(159,232,255,0.30)' : 'rgba(159,232,255,0.20)');
-      halo.addColorStop(0.55, o.bait ? 'rgba(159,232,255,0.09)' : 'rgba(159,232,255,0.06)');
-      halo.addColorStop(1, 'rgba(159,232,255,0)');
+      // the glow is the tell: if it blooms, you can take it
+      var glowA = 0.34 + 0.16 * Math.sin(clock * 4.2 + o.a * 3);
+      var halo = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 2.7);
+      halo.addColorStop(0, 'rgba(74,222,128,' + (o.bait ? 0.62 : 0.46) + ')');
+      halo.addColorStop(0.35, 'rgba(74,222,128,' + (o.bait ? 0.30 : 0.20) + ')');
+      halo.addColorStop(0.72, 'rgba(74,222,128,' + glowA * 0.16 + ')');
+      halo.addColorStop(1, 'rgba(74,222,128,0)');
       ctx.globalAlpha = 1;
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(x, y, r * 2.1, 0, TAU);
+      ctx.arc(x, y, r * 2.7, 0, TAU);
       ctx.fill();
 
       if (o.bait) {
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(clock * 0.8);
-        ctx.globalAlpha = 0.55;
-        ctx.strokeStyle = COL.ice;
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = COL.cell;
         ctx.lineWidth = 1;
         ctx.setLineDash([3, 4]);
         ctx.beginPath();
@@ -891,14 +895,14 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.PI / 4 + clock * 0.5);
-      ctx.globalAlpha = o.bait ? 0.98 : 0.85;
-      ctx.fillStyle = '#dff8ff';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = COL.cell;
       ctx.beginPath();
       ctx.rect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
       ctx.fill();
       ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = 'rgba(235,255,242,0.95)';
+      ctx.lineWidth = 1;
       ctx.stroke();
       ctx.restore();
 
@@ -919,27 +923,29 @@
     function hullPath(g) {
       g.beginPath();
       g.moveTo(1.00, 0);
-      g.lineTo(0.56, 0.089);
-      g.lineTo(0.30, 0.128);
-      g.lineTo(0.02, 0.293);
-      g.lineTo(-0.34, 0.561);
-      g.lineTo(-0.57, 0.527);
-      g.lineTo(-0.40, 0.200);
-      g.lineTo(-0.78, 0.183);
-      g.lineTo(-1.00, 0.140);
-      g.lineTo(-1.00, 0.043);
-      g.lineTo(-0.74, 0.049);
-      g.lineTo(-0.62, 0.00);
-      g.lineTo(-0.74, -0.049);
-      g.lineTo(-1.00, -0.043);
-      g.lineTo(-1.00, -0.140);
-      g.lineTo(-0.78, -0.183);
-      g.lineTo(-0.40, -0.200);
-      g.lineTo(-0.57, -0.527);
-      g.lineTo(-0.34, -0.561);
-      g.lineTo(0.02, -0.293);
-      g.lineTo(0.30, -0.128);
-      g.lineTo(0.56, -0.089);
+      g.lineTo(0.74, 0.115);
+      g.lineTo(0.44, 0.175);
+      g.lineTo(0.12, 0.215);
+      g.lineTo(-0.02, 0.395);
+      g.lineTo(-0.26, 0.545);
+      g.lineTo(-0.48, 0.545);
+      g.lineTo(-0.42, 0.250);
+      g.lineTo(-0.72, 0.220);
+      g.lineTo(-0.95, 0.170);
+      g.lineTo(-1.00, 0.070);
+      g.lineTo(-0.74, 0.050);
+      g.lineTo(-0.64, 0.00);
+      g.lineTo(-0.74, -0.050);
+      g.lineTo(-1.00, -0.070);
+      g.lineTo(-0.95, -0.170);
+      g.lineTo(-0.72, -0.220);
+      g.lineTo(-0.42, -0.250);
+      g.lineTo(-0.48, -0.545);
+      g.lineTo(-0.26, -0.545);
+      g.lineTo(-0.02, -0.395);
+      g.lineTo(0.12, -0.215);
+      g.lineTo(0.44, -0.175);
+      g.lineTo(0.74, -0.115);
       g.closePath();
     }
 
@@ -956,12 +962,12 @@
       g.lineJoin = 'round';
       g.lineCap = 'round';
 
-      // two-tone hull, lit from the planet side (+y is the planet side)
-      var grad = g.createLinearGradient(0, -0.68, 0, 0.68);
-      grad.addColorStop(0, '#65798f');
-      grad.addColorStop(0.34, '#9db1c6');
-      grad.addColorStop(0.66, '#dce9f5');
-      grad.addColorStop(1, '#ffffff');
+      // saturated two-tone hull, lit from the planet side (+y is the planet side)
+      var grad = g.createLinearGradient(0, -0.62, 0, 0.62);
+      grad.addColorStop(0, '#154a80');
+      grad.addColorStop(0.42, '#2f86e8');
+      grad.addColorStop(0.78, '#5bb8ff');
+      grad.addColorStop(1, '#7fd0ff');
       hullPath(g);
       g.fillStyle = grad;
       g.fill();
@@ -970,30 +976,38 @@
       hullPath(g);
       g.clip();
 
-      // shadow-side wing panel
-      g.globalAlpha = 0.32;
-      g.fillStyle = '#1b2534';
+      // shadow-side wing panel, so the two wings read apart
+      g.globalAlpha = 0.34;
+      g.fillStyle = '#0b2440';
       g.beginPath();
-      g.moveTo(0.06, -0.29);
-      g.lineTo(-0.55, -0.54);
-      g.lineTo(-0.55, -0.15);
-      g.lineTo(0.06, -0.07);
+      g.moveTo(0.10, -0.22);
+      g.lineTo(-0.46, -0.55);
+      g.lineTo(-0.44, -0.24);
+      g.lineTo(0.10, -0.06);
       g.closePath();
       g.fill();
 
+      // wingtip blocks: the mass that still reads as a wing at 52px
+      g.globalAlpha = 1;
+      g.fillStyle = '#8fd8ff';
+      g.beginPath();
+      g.moveTo(-0.24, 0.545); g.lineTo(-0.48, 0.545); g.lineTo(-0.44, 0.44); g.lineTo(-0.26, 0.42);
+      g.closePath(); g.fill();
+      g.beginPath();
+      g.moveTo(-0.24, -0.545); g.lineTo(-0.48, -0.545); g.lineTo(-0.44, -0.44); g.lineTo(-0.26, -0.42);
+      g.closePath(); g.fill();
+
       // panel lines
-      g.globalAlpha = 0.60;
-      g.strokeStyle = '#63758b';
-      g.lineWidth = 0.045;
+      g.globalAlpha = 0.55;
+      g.strokeStyle = '#9fb0c4';
+      g.lineWidth = 0.040;
       var lines = [
-        [0.30, 0.10, -0.52, 0.10],
-        [0.30, -0.10, -0.52, -0.10],
-        [0.03, 0.30, -0.36, 0.24],
-        [0.03, -0.30, -0.36, -0.24],
-        [-0.34, 0.17, -0.34, 0.51],
-        [-0.34, -0.17, -0.34, -0.51],
-        [-0.66, 0.06, -0.66, 0.20],
-        [-0.66, -0.06, -0.66, -0.20]
+        [0.30, 0.13, -0.50, 0.15],
+        [0.30, -0.13, -0.50, -0.15],
+        [-0.30, 0.20, -0.30, 0.52],
+        [-0.30, -0.20, -0.30, -0.52],
+        [-0.66, 0.07, -0.66, 0.21],
+        [-0.66, -0.07, -0.66, -0.21]
       ];
       var i;
       for (i = 0; i < lines.length; i++) {
@@ -1004,75 +1018,55 @@
       }
 
       // service hatch
-      g.globalAlpha = 0.55;
-      g.strokeStyle = '#5c6e83';
-      g.lineWidth = 0.04;
-      g.strokeRect(0.12, -0.055, 0.14, 0.11);
+      g.globalAlpha = 0.5;
+      g.lineWidth = 0.036;
+      g.strokeRect(0.14, -0.06, 0.13, 0.12);
 
-      // engine bells
+      // engine housing
       g.globalAlpha = 1;
-      g.fillStyle = '#141b25';
-      g.beginPath(); g.arc(-0.905, 0.110, 0.070, 0, TAU); g.fill();
-      g.beginPath(); g.arc(-0.905, -0.110, 0.070, 0, TAU); g.fill();
-      g.strokeStyle = '#8194aa';
-      g.lineWidth = 0.024;
-      g.beginPath(); g.arc(-0.905, 0.110, 0.070, 0, TAU); g.stroke();
-      g.beginPath(); g.arc(-0.905, -0.110, 0.070, 0, TAU); g.stroke();
+      g.fillStyle = '#0b1a26';
+      g.beginPath();
+      g.moveTo(-0.62, 0.075); g.lineTo(-0.96, 0.105);
+      g.lineTo(-0.96, -0.105); g.lineTo(-0.62, -0.075);
+      g.closePath(); g.fill();
+      g.strokeStyle = '#7fe3ff';
+      g.globalAlpha = 0.85;
+      g.lineWidth = 0.030;
+      g.beginPath(); g.moveTo(-0.66, 0); g.lineTo(-0.92, 0); g.stroke();
       g.restore();
 
-      // cockpit: dark glass, frame, and the specular glint that sells the scale
+      // canopy: the character. Big, glazed, hard dark frame.
       g.globalAlpha = 1;
       g.save();
-      g.translate(0.38, 0);
-      var cg = g.createLinearGradient(0, -0.10, 0, 0.10);
-      cg.addColorStop(0, '#04141f');
-      cg.addColorStop(1, '#0d4a63');
+      g.translate(0.30, 0);
+      var cg = g.createLinearGradient(0, -0.16, 0, 0.16);
+      cg.addColorStop(0, '#1b6fa8');
+      cg.addColorStop(0.55, '#56c8ff');
+      cg.addColorStop(1, '#bdefff');
       g.beginPath();
-      g.ellipse(0, 0, 0.200, 0.110, 0, 0, TAU);
+      g.ellipse(0, 0, 0.255, 0.150, 0, 0, TAU);
       g.fillStyle = cg;
       g.fill();
-      g.strokeStyle = 'rgba(178,224,250,0.85)';
-      g.lineWidth = 0.028;
+      g.strokeStyle = COL.ink;
+      g.lineWidth = 0.048;
       g.stroke();
       g.globalAlpha = 0.95;
       g.fillStyle = '#ffffff';
       g.beginPath();
-      g.ellipse(0.060, -0.032, 0.070, 0.028, -0.35, 0, TAU);
+      g.ellipse(0.075, -0.045, 0.078, 0.032, -0.35, 0, TAU);
       g.fill();
-      g.globalAlpha = 0.30;
+      g.globalAlpha = 0.35;
       g.beginPath();
-      g.ellipse(-0.050, 0.032, 0.050, 0.018, -0.35, 0, TAU);
+      g.ellipse(-0.070, 0.048, 0.055, 0.020, -0.35, 0, TAU);
       g.fill();
       g.restore();
 
-      // rim light: cool on the whole edge, hot on the planet side, dark opposite
-      g.save();
-      hullPath(g);
-      g.clip();
+      // dark outline baked into the sprite: 1.5px at display size at any size.
       g.globalAlpha = 1;
-      g.strokeStyle = 'rgba(140,205,255,0.40)';
-      g.lineWidth = 0.10;
       hullPath(g);
+      g.strokeStyle = COL.ink;
+      g.lineWidth = 1.5 / displayL;
       g.stroke();
-      g.save();
-      g.beginPath();
-      g.rect(-1.35, 0, 2.7, 0.90);
-      g.clip();
-      g.strokeStyle = 'rgba(242,252,255,0.80)';
-      g.lineWidth = 0.12;
-      hullPath(g);
-      g.stroke();
-      g.restore();
-      g.save();
-      g.beginPath();
-      g.rect(-1.35, -0.90, 2.7, 0.90);
-      g.clip();
-      g.strokeStyle = 'rgba(5,9,16,0.80)';
-      g.lineWidth = 0.10;
-      hullPath(g);
-      g.stroke();
-      g.restore();
-      g.restore();
 
       ship = { canvas: cv, L: displayL, uw: SHIP_UW, uh: SHIP_UH };
       return ship;
@@ -1107,7 +1101,7 @@
 
       // engine haze
       ctx.globalAlpha = 0.09 + 0.06 * speedN;
-      ctx.fillStyle = '#7fdcff';
+      ctx.fillStyle = '#7fe3ff';
       ctx.beginPath();
       ctx.arc(-1.02, 0, 0.40 + plumeLen * 0.55, 0, TAU);
       ctx.fill();
@@ -1117,7 +1111,7 @@
         flick = 0.85 + 0.15 * Math.sin(clock * 41 + i * 1.9);
         len = plumeLen * flick;
         ctx.globalAlpha = 0.32;
-        ctx.fillStyle = '#4fbdf5';
+        ctx.fillStyle = '#7fe3ff';
         ctx.beginPath();
         ctx.moveTo(-0.92, ny + 0.082);
         ctx.lineTo(-0.92 - len, ny);
@@ -1150,19 +1144,19 @@
       // running lights, alternating slowly
       var blink = 0.5 + 0.5 * Math.sin(clock * 2.1);
       ctx.globalAlpha = 0.30 + 0.70 * blink;
-      ctx.fillStyle = '#ff9a55';
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(-0.46, 0.540, 0.048, 0, TAU);
       ctx.fill();
       ctx.globalAlpha = 0.30 + 0.70 * (1 - blink);
-      ctx.fillStyle = '#8fe9ff';
+      ctx.fillStyle = '#7fe3ff';
       ctx.beginPath();
       ctx.arc(-0.46, -0.540, 0.048, 0, TAU);
       ctx.fill();
 
       if (hullFlash > 0) {
         ctx.globalAlpha = hullFlash * 0.42;
-        ctx.fillStyle = '#fff3d8';
+        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(0, 0, 1.15, 0, TAU);
         ctx.fill();
@@ -1228,7 +1222,7 @@
       for (i = 1; i < trail.length; i++) {
         t = i / trail.length;
         ctx.globalAlpha = 0.26 * t * t * (s.running ? 1 : 0.25);
-        ctx.strokeStyle = '#9fe8ff';
+        ctx.strokeStyle = '#7fe3ff';
         ctx.lineWidth = 0.6 + 2.2 * t;
         ctx.beginPath();
         ctx.moveTo(xOf(trail[i - 1][0], trail[i - 1][1]), yOf(trail[i - 1][0], trail[i - 1][1]));
@@ -1243,7 +1237,7 @@
         var len = PX * 0.13 * (1.2 - life * 0.4);
         var dx = Math.cos(p.ang), dy = Math.sin(p.ang);
         ctx.globalAlpha = life * 0.75;
-        ctx.strokeStyle = COL.goldHot;
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
         ctx.lineWidth = 1.6 * life + 0.4;
         ctx.beginPath();
         ctx.moveTo(p.x - dx * len, p.y - dy * len);
@@ -1258,7 +1252,7 @@
         var px2 = xOf(angle, rad), py2 = yOf(angle, rad);
         var tx = xOf(angle, targetR), ty = yOf(angle, targetR);
         ctx.globalAlpha = 0.16 * frac;
-        ctx.strokeStyle = '#9fe8ff';
+        ctx.strokeStyle = '#7fe3ff';
         ctx.lineWidth = 6;
         ctx.beginPath();
         ctx.moveTo(px2, py2);
@@ -1279,7 +1273,7 @@
       for (i = 0; i < sparks.length; i++) {
         p = sparks[i];
         ctx.globalAlpha = clamp(p.life, 0, 1) * 0.95;
-        ctx.fillStyle = COL.goldHot;
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
       }
 
@@ -1289,7 +1283,7 @@
       for (i = 0; i < pops.length; i++) {
         p = pops[i];
         ctx.globalAlpha = clamp(p.life, 0, 1) * 0.9;
-        ctx.fillStyle = COL.gold;
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
         ctx.font = font(PX * 0.052, 600);
         ctx.fillText(p.text, xOf(p.a, p.r), yOf(p.a, p.r) - (1 - p.life) * PX * 0.07);
       }
@@ -1300,8 +1294,8 @@
       drawHud(s);
 
       if (flash > 0) {
-        ctx.globalAlpha = flash * 0.18;
-        ctx.fillStyle = COL.gold;
+        ctx.globalAlpha = flash * 0.14;
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, W, H);
         ctx.globalAlpha = 1;
       }
@@ -1349,11 +1343,11 @@
       ctx.textBaseline = 'middle';
 
       if (s.running) {
-        ctx.fillStyle = 'rgba(190,220,245,0.32)';
+        ctx.fillStyle = COL.best;
         ctx.font = font(bestSize, 600);
         spaced('BEST ' + s.best, bestX, bestY, bestSize * 0.14);
 
-        ctx.fillStyle = 'rgba(196,214,232,0.40)';
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
         ctx.font = font(scoreSize, 400);
         ctx.fillText(String(Math.floor(s.score)), scoreX, scoreY);
 
@@ -1379,13 +1373,13 @@
         ctx.font = font(PX * 0.20, 700);
         ctx.fillText(String(Math.floor(s.score)), CX, CY - PX * 0.03);
 
-        ctx.fillStyle = s.newBest ? COL.gold : 'rgba(190,220,245,0.42)';
+        ctx.fillStyle = s.newBest ? COL.mult : COL.best;
         ctx.font = font(clamp(PX * 0.048, 10, 22), 600);
         spaced(s.newBest ? 'NEW BEST' : 'BEST ' + s.best, CX, CY + PX * 0.11, PX * 0.012);
 
         var pulse2 = 0.5 + 0.5 * Math.sin(performance.now() / 300);
         ctx.globalAlpha = performance.now() - deadAtWall < CFG.RESTART_LOCK * 1000 ? 0.3 : (0.45 + 0.55 * pulse2);
-        ctx.fillStyle = COL.gold;
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
         ctx.font = font(clamp(PX * 0.062, 11, 26), 700);
         spaced('TAP TO RETRY', CX, CY + PX * 0.235, PX * 0.012);
         ctx.globalAlpha = 1;
