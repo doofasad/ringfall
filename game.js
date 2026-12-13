@@ -353,6 +353,8 @@
 
   // ---------------------------------------------------------------- renderer
 
+  var apiVersion = '2026-12-13.6';
+
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
     var sim = createSim({ seed: (Date.now() % 2147483647) || 7, best: readBest() });
@@ -732,6 +734,7 @@
 
     // Test hook: lets an external harness play the real build at real frame rate.
     window.RingfallGame = {
+      version: apiVersion,
       sim: sim,
       state: function () { return sim.state(); },
       flip: function () { return sim.flip(); },
@@ -739,5 +742,5 @@
     };
   }
 
-  return { createSim: createSim, boot: boot, CFG: CFG, omegaAt: omegaAt, reactionAt: reactionAt };
+  return { VERSION: '2026-12-13.6', createSim: createSim, boot: boot, CFG: CFG, omegaAt: omegaAt, reactionAt: reactionAt };
 });
