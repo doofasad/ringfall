@@ -381,8 +381,8 @@
       gold: '#ffc46b',
       goldHot: '#fff0cf',
       ice: '#9fe8ff',
-      rock: '#39404e',
-      rockDark: '#242a35',
+      rock: '#5a6675',
+      rockDark: '#414b5a',
       hull: '#eef5ff',
       dim: 'rgba(255,255,255,0.34)'
     };
@@ -429,7 +429,7 @@
       planetKey = -1;
     }
 
-    function planetRadius() { return PX * 0.185; }
+    function planetRadius() { return PX * 0.200; }
 
     function buildPlanet() {
       var R = planetRadius();
@@ -438,13 +438,14 @@
       planetKey = key;
       var lx = CX - R * 0.32, ly = CY - R * 0.36;
       planetGrad = ctx.createRadialGradient(lx, ly, R * 0.05, CX + R * 0.10, CY + R * 0.12, R * 1.18);
-      planetGrad.addColorStop(0, '#5d93b4');
-      planetGrad.addColorStop(0.28, '#356985');
-      planetGrad.addColorStop(0.55, '#17324a');
-      planetGrad.addColorStop(1, '#04070d');
+      planetGrad.addColorStop(0, '#8cc6e6');
+      planetGrad.addColorStop(0.22, '#5d9cbf');
+      planetGrad.addColorStop(0.48, '#2a5c7c');
+      planetGrad.addColorStop(0.74, '#0d2233');
+      planetGrad.addColorStop(1, '#03060b');
       atmoGrad = ctx.createRadialGradient(CX, CY, R * 0.94, CX, CY, R * 1.30);
-      atmoGrad.addColorStop(0, 'rgba(120,205,255,0.20)');
-      atmoGrad.addColorStop(0.5, 'rgba(90,170,235,0.07)');
+      atmoGrad.addColorStop(0, 'rgba(130,215,255,0.34)');
+      atmoGrad.addColorStop(0.5, 'rgba(90,170,235,0.12)');
       atmoGrad.addColorStop(1, 'rgba(70,140,220,0)');
     }
 
@@ -665,7 +666,7 @@
     function drawLane(r, hot) {
       var pr = r * PX;
       ctx.setLineDash([]);
-      ctx.globalAlpha = hot ? 0.055 : 0.030;
+      ctx.globalAlpha = hot ? 0.075 : 0.040;
       ctx.strokeStyle = hot ? 'rgba(170,225,255,0.9)' : 'rgba(150,190,230,0.9)';
       ctx.lineWidth = 7;
       ctx.beginPath();
@@ -673,7 +674,7 @@
       ctx.stroke();
 
       ctx.setLineDash([2, 8]);
-      ctx.globalAlpha = hot ? 0.55 : 0.24;
+      ctx.globalAlpha = hot ? 0.72 : 0.34;
       ctx.strokeStyle = hot ? 'rgba(190,235,255,0.9)' : 'rgba(160,195,230,0.85)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -697,7 +698,7 @@
       var cr = Math.cos(rot), srn = Math.sin(rot);
       var i, p, R, T, x, y;
 
-      ctx.globalAlpha = 0.10 * fade;
+      ctx.globalAlpha = 0.14 * fade;
       ctx.fillStyle = COL.rock;
       ctx.beginPath();
       ctx.arc(cx, cy, Math.max(rPx, tPx) * 1.9, 0, TAU);
@@ -716,14 +717,14 @@
       }
       ctx.closePath();
       ctx.fill();
-      ctx.globalAlpha = 0.55 * fade;
-      ctx.strokeStyle = 'rgba(150,200,240,0.75)';
+      ctx.globalAlpha = 0.80 * fade;
+      ctx.strokeStyle = 'rgba(176,214,246,0.85)';
       ctx.lineWidth = 1.1;
       ctx.stroke();
 
       // craters
-      ctx.globalAlpha = 0.55 * fade;
-      ctx.fillStyle = '#141922';
+      ctx.globalAlpha = 0.60 * fade;
+      ctx.fillStyle = '#1b2230';
       for (i = 0; i < v.craters.length; i++) {
         var cr2 = v.craters[i];
         R = cr2.r * rPx;
@@ -736,9 +737,9 @@
       }
 
       // sunward rim highlight on the inner edge
-      ctx.globalAlpha = 0.35 * fade;
-      ctx.strokeStyle = 'rgba(255,224,170,0.85)';
-      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.62 * fade;
+      ctx.strokeStyle = 'rgba(255,226,176,0.9)';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       var started = false;
       for (i = 0; i < v.pts.length; i++) {
@@ -972,7 +973,7 @@
     }
 
     function drawShip(s, angle, rad) {
-      var L = PX * 0.050;
+      var L = PX * 0.058;
       if (!ship || Math.abs(ship.L - L) > 0.02) { buildShip(L); }
 
       var x = xOf(angle, rad), y = yOf(angle, rad);
@@ -990,6 +991,13 @@
       var speedN = clamp((s.omega - CFG.OMEGA_MIN) / (CFG.OMEGA_MAX - CFG.OMEGA_MIN), 0, 1);
       var wantLen = (0.40 + 0.55 * speedN) * (s.flipping ? 0.40 : 1);
       plumeLen += (wantLen - plumeLen) * 0.25;
+
+      // separation halo so the hull never sinks into the black
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#04070d';
+      ctx.beginPath();
+      ctx.arc(x, y, L * 1.55, 0, TAU);
+      ctx.fill();
 
       ctx.save();
       ctx.translate(x, y);
@@ -1202,7 +1210,7 @@
 
       if (BANDED) {
         scoreY = BAND * 0.62;
-        scoreSize = clamp(BAND * 0.27, 26, 76);
+        scoreSize = clamp(BAND * 0.225, 24, 64);
         bestY = BAND * 0.27;
         bestSize = clamp(BAND * 0.055, 10, 15);
         multY = H - BAND * 0.34;
