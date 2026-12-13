@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.13';
+  var apiVersion = '2026-12-13.14';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -1040,21 +1040,21 @@
       ctx.stroke();
 
       // red beacon: the one warm thing on it, blinking out of phase
-      var blink = 0.5 + 0.5 * Math.sin(clock * 3.1 + v.phase * 2.7);
+      var blink = 0.62 + 0.38 * Math.sin(clock * 3.1 + v.phase * 2.7);
       var b = P(0.26 * u, 0.30 * u);
       ctx.globalAlpha = (0.25 + 0.75 * blink) * fade;
-      var bg = ctx.createRadialGradient(b[0], b[1], 0, b[0], b[1], Math.max(4, u * 0.85));
+      var bg = ctx.createRadialGradient(b[0], b[1], 0, b[0], b[1], Math.max(6, u * 1.25));
       bg.addColorStop(0, 'rgba(255,45,45,0.55)');
       bg.addColorStop(0.45, 'rgba(255,45,45,0.18)');
       bg.addColorStop(1, 'rgba(255,45,45,0)');
       ctx.fillStyle = bg;
       ctx.beginPath();
-      ctx.arc(b[0], b[1], Math.max(4, u * 0.85), 0, TAU);
+      ctx.arc(b[0], b[1], Math.max(6, u * 1.25), 0, TAU);
       ctx.fill();
-      ctx.globalAlpha = (0.55 + 0.45 * blink) * fade;
+      ctx.globalAlpha = (0.6 + 0.4 * blink) * fade;
       ctx.fillStyle = '#ff3b3b';
       ctx.beginPath();
-      ctx.arc(b[0], b[1], Math.max(1.1, u * 0.15), 0, TAU);
+      ctx.arc(b[0], b[1], Math.max(1.6, u * 0.22), 0, TAU);
       ctx.fill();
       ctx.globalAlpha = 1;
     }
