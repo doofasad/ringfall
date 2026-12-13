@@ -244,10 +244,7 @@
     }
 
     function flip() {
-      if (!s.running) {
-        if (s.deadT >= CFG.RESTART_LOCK) { reset(); return true; }
-        return false;
-      }
+      if (!s.running) { reset(); return true; }
       s.ring = 1 - s.ring;
       s.flipping = true;
       s.flips += 1;
@@ -569,21 +566,22 @@
       ctx.restore();
 
       // HUD
-      var scoreTxt = String(Math.floor(s.score));
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = COL.text;
-      ctx.font = font(PX * 0.105, 700);
-      ctx.fillText(scoreTxt, CX, CY + PX * 0.155);
+      if (s.running) {
+        ctx.fillStyle = COL.text;
+        ctx.font = font(PX * 0.105, 700);
+        ctx.fillText(String(Math.floor(s.score)), CX, CY + PX * 0.155);
 
-      ctx.fillStyle = COL.dim;
-      ctx.font = font(PX * 0.036, 600);
-      ctx.fillText('BEST ' + s.best, CX, CY - PX * 0.125);
+        ctx.fillStyle = COL.dim;
+        ctx.font = font(PX * 0.036, 600);
+        ctx.fillText('BEST ' + s.best, CX, CY - PX * 0.125);
 
-      if (s.mult > 1.02 && s.running) {
-        ctx.fillStyle = COL.accent;
-        ctx.font = font(PX * 0.048, 700);
-        ctx.fillText('x' + (Math.round(s.mult * 10) / 10), CX, CY + PX * 0.245);
+        if (s.mult > 1.02) {
+          ctx.fillStyle = COL.accent;
+          ctx.font = font(PX * 0.048, 700);
+          ctx.fillText('x' + (Math.round(s.mult * 10) / 10), CX, CY + PX * 0.245);
+        }
       }
 
       if (!s.running) {
@@ -682,6 +680,7 @@
       var s2 = sim.state();
       if (!s2.running && !s2._saved) {
         s2._saved = true;
+        deadAtWall = performance.now();
         if (s2.best > readBest()) { writeBest(s2.best); }
       }
       if (s2 !== lastState) { lastState = s2; trail.length = 0; parts.length = 0; pops.length = 0; }
@@ -690,11 +689,21 @@
       requestAnimationFrame(frame);
     }
 
+    var deadAtWall = 0;
+
+    function doFlip() {
+      var s = sim.state();
+      if (!s.running) {
+        // swallow the tap that killed you, so the restart is a deliberate tap
+        if (performance.now() - deadAtWall < CFG.RESTART_LOCK * 1000) { return; }
+        deadAtWall = 0;
+      }
+      sim.flip();
+    }
+
     function onFlip(e) {
       if (e && e.cancelable) { e.preventDefault(); }
-      var before = sim.state().running;
-      sim.flip();
-      if (before && !sim.state().running) { /* death is detected in step */ }
+      doFlip();
     }
 
     canvas.addEventListener('pointerdown', onFlip, { passive: false });
@@ -704,7 +713,7 @@
     window.addEventListener('keydown', function (e) {
       if (e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar') {
         e.preventDefault();
-        sim.flip();
+        doFlip();
       }
     });
     window.addEventListener('contextmenu', function (e) { e.preventDefault(); });
