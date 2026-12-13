@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.19';
+  var apiVersion = '2026-12-13.20';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -570,7 +570,7 @@
         return seed / 2147483647;
       }
       // visual scale only, never below the hit box
-      var vs = 1.10 + rnd() * 0.40;
+      var vs = 1.70 + rnd() * 0.50;
       // rounded chunky body: shallow variation, no spikes
       for (i = 0; i < n; i++) {
         var phi = (i / n) * TAU + (rnd() - 0.5) * 0.10;
@@ -807,9 +807,9 @@
       ctx.globalAlpha = 1;
 
       // limb light on the lit side, then the heavy outline every object shares
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = 'rgba(90,180,255,0.9)';
-      ctx.lineWidth = Math.max(1.6, R * 0.05);
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = 'rgba(120,200,255,0.95)';
+      ctx.lineWidth = Math.max(2.2, R * 0.075);
       ctx.beginPath();
       ctx.arc(CX, CY, R * 0.99, Math.PI * 0.05, Math.PI * 0.95);
       ctx.stroke();
@@ -1626,6 +1626,8 @@
         ctx.fillRect(multX - barW / 2, barY, barW * mt, 2.5);
         ctx.globalAlpha = 1;
       } else {
+        // the burst gets the frame to itself first; the overlay lands after it
+        if (performance.now() - deadAtWall < 420) { return; }
         ctx.fillStyle = 'rgba(3,5,10,0.55)';
         ctx.fillRect(0, 0, W, H);
 
