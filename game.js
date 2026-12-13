@@ -422,9 +422,21 @@
 
   var apiVersion = '2026-12-13.22';
 
-  function boot(canvas) {
+  var REF_PX = (195 - Math.max(8, 390 * .022)) * .98;
+  var TUNE_DEFAULTS = Object.freeze({
+    orbit: +(REF_PX * CFG.R_OUT * 2).toFixed(1), gap: +(REF_PX * (CFG.R_OUT - CFG.R_IN)).toFixed(1),
+    planet: +(REF_PX * .4).toFixed(1), ship: +(REF_PX * .151 * 1.42 * 1.98 + 3).toFixed(1),
+    rockMin: 23, rockMax: 40, satellite: 29.1, cell: +(REF_PX * CFG.ORB_R * 1.34 * 4).toFixed(1), outline: 3
+  });
+
+  function boot(canvas, tuning) {
     var ctx = canvas.getContext('2d', { alpha: false });
-    var sim = createSim({ seed: (Date.now() % 2147483647) || 7, best: readBest() });
+    var sim = createSim(tuning ? {seed: 29, best: 842} : { seed: (Date.now() % 2147483647) || 7, best: readBest() });
+    function changed(key) { return tuning && tuning.settings[key] !== TUNE_DEFAULTS[key]; }
+    var defaultPx;
+    function artPx() { return tuning ? defaultPx : PX; }
+    function inkWidth(base) { return changed('outline') ? base * tuning.settings.outline / 3 : base; }
+    function previewPx(n) { return n * Math.min(W,H) / 390; }
 
     var W = 0, H = 0, DPR = 1, PX = 1, CX = 0, CY = 0, ARENA = 1, BAND = 0, SIDEB = 0, HUDMODE = 'centre';
     var bgGrad = null, vigGrad = null, planetGrad = null, atmoGrad = null, planetKey = -1;
@@ -477,14 +489,16 @@
     // ---- layout
     function resize() {
       DPR = Math.min(window.devicePixelRatio || 1, 2);
-      W = canvas.clientWidth || window.innerWidth;
-      H = canvas.clientHeight || window.innerHeight;
+      W = tuning ? tuning.width : canvas.clientWidth || window.innerWidth;
+      H = tuning ? tuning.height : canvas.clientHeight || window.innerHeight;
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
       var short = Math.min(W, H);
       PX = (short / 2 - Math.max(8, short * 0.022)) * 0.98;
+      defaultPx = PX;
+      if (changed('orbit')) { PX = previewPx(tuning.settings.orbit) / (2 * CFG.R_OUT); }
       CX = W / 2;
       CY = H / 2;
       ARENA = PX * CFG.R_OUT;
@@ -505,7 +519,7 @@
       planetKey = -1;
     }
 
-    function planetRadius() { return PX * 0.200; }
+    function planetRadius() { return changed('planet') ? previewPx(tuning.settings.planet) / 2 : artPx() * 0.200; }
 
     function buildPlanet() {
       var R = planetRadius();
@@ -525,19 +539,20 @@
     }
 
     // ---- starfield
-    function buildStars() {
+    function buildStars(rand) {
+      rand = rand || Math.random;
       stars.length = 0;
       var i, layer;
       for (i = 0; i < 150; i++) {
         layer = i < 70 ? 0 : (i < 120 ? 1 : 2);
         stars.push({
-          a: Math.random() * TAU,
-          rad: 0.10 + Math.pow(Math.random(), 0.55) * 1.95,
-          size: layer === 2 ? 1.5 + Math.random() * 1.3 : 0.7 + Math.random() * 1.0,
-          alpha: layer === 2 ? 0.28 + Math.random() * 0.30 : 0.10 + Math.random() * 0.22,
+          a: rand() * TAU,
+          rad: 0.10 + Math.pow(rand(), 0.55) * 1.95,
+          size: layer === 2 ? 1.5 + rand() * 1.3 : 0.7 + rand() * 1.0,
+          alpha: layer === 2 ? 0.28 + rand() * 0.30 : 0.10 + rand() * 0.22,
           layer: layer,
-          phase: Math.random() * TAU,
-          tw: 0.4 + Math.random() * 1.6
+          phase: rand() * TAU,
+          tw: 0.4 + rand() * 1.6
         });
       }
     }
@@ -815,7 +830,7 @@
       ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.strokeStyle = '#0a1622';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = inkWidth(3);
       ctx.beginPath();
       ctx.arc(CX, CY, R, 0, TAU);
       ctx.stroke();
@@ -875,8 +890,13 @@
       var skin = ROCK_SKINS[v.skin];
       var ca = Math.cos(sh.a), sa = Math.sin(sh.a);
       var cx = CX + ca * sr * PX, cy = CY + sa * sr * PX;
-      var rPx = sh.h * PX * v.vs;
-      var tPx = sh.w * sr * PX * v.vs;
+      var rPx = sh.h * artPx() * v.vs;
+      var tPx = sh.w * (tuning ? (sh.ring ? CFG.R_OUT : CFG.R_IN) : sr) * artPx() * v.vs;
+      if (changed('rockMin') || changed('rockMax')) {
+        var d = previewPx(lerp(tuning.settings.rockMin,tuning.settings.rockMax,(v.vs-1.70)/.50));
+        var factor = Math.max(1,d-inkWidth(3)) / (2 * Math.max(rPx,tPx));
+        rPx *= factor; tPx *= factor;
+      }
       var rot = v.phase + v.spin * clock;
       var cr = Math.cos(rot), srn = Math.sin(rot);
       var i, p, R, T, x, y;
@@ -958,7 +978,7 @@
       // one heavy outline, 3px at display size, same as the ship
       ctx.globalAlpha = fade;
       ctx.strokeStyle = '#1a0e08';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = inkWidth(3);
       ctx.beginPath();
       for (i = 0; i < v.pts.length; i++) {
         p = v.pts[i];
@@ -997,7 +1017,7 @@
       var bob = Math.sin(clock * 0.8 + v.phase) * 1.6;
       var ringPx = sr * PX + bob;
       var cx = CX + ca * ringPx, cy = CY + sa * ringPx;
-      var u = Math.max(5.5, sh.h * PX * 1.55);
+      var u = changed('satellite') ? Math.max(2, (previewPx(tuning.settings.satellite) - inkWidth(2.4)) / 2.48) : Math.max(5.5, sh.h * artPx() * 1.55);
       var rot = v.phase + clock * 0.20;
       var cr = Math.cos(rot), srn = Math.sin(rot);
       var i, RR, TT, side, quad, p, ang;
@@ -1031,7 +1051,7 @@
         ctx.fillStyle = '#24507a';
         ctx.fill();
         ctx.strokeStyle = '#0a1119';
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = inkWidth(2.4);
         ctx.stroke();
         ctx.globalAlpha = 0.75 * fade;
         ctx.strokeStyle = '#6fa8d8';
@@ -1055,7 +1075,7 @@
       ctx.fillStyle = '#8fa6bf';
       ctx.fill();
       ctx.strokeStyle = '#0a1119';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = inkWidth(3);
       ctx.stroke();
 
       // red rim light just inside the outline: the hull itself says danger,
@@ -1114,7 +1134,7 @@
       var orr = o.ring === 1 ? s.rOut : s.rIn;
       var x = xOf(o.a, orr), y = yOf(o.a, orr);
       var pulse = 1 + 0.14 * Math.sin(clock * 4.2 + o.a * 3);
-      var r = CFG.ORB_R * PX * (o.bait ? 1.34 : 1.02) * pulse;
+      var r = changed('cell') ? previewPx(tuning.settings.cell) * (o.bait ? 1 : 1.02 / 1.34) * pulse / 4 : CFG.ORB_R * artPx() * (o.bait ? 1.34 : 1.02) * pulse;
 
       // the glow is the tell: if it blooms, you can take it
       var glowA = 0.34 + 0.16 * Math.sin(clock * 4.2 + o.a * 3);
@@ -1154,7 +1174,7 @@
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.strokeStyle = '#0a1a14';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = inkWidth(2);
       ctx.stroke();
       ctx.strokeStyle = '#4ade80';
       ctx.lineWidth = 1.2;
@@ -1290,7 +1310,7 @@
       g.globalAlpha = 1;
       hullPath(g);
       g.strokeStyle = '#1a0e08';
-      g.lineWidth = 3 / displayL;
+      g.lineWidth = inkWidth(3) / displayL;
       g.stroke();
 
       ship = { canvas: cv, L: displayL, uw: SHIP_UW, uh: SHIP_UH };
@@ -1298,7 +1318,7 @@
     }
 
     function drawShip(s, angle, rad) {
-      var L = PX * 0.151 * SHIP_SCALE;
+      var L = changed('ship') ? Math.max(3,(previewPx(tuning.settings.ship)-inkWidth(3))/1.98) : artPx() * 0.151 * SHIP_SCALE;
       if (!ship || Math.abs(ship.L - L) > 0.02) { buildShip(L); }
 
       var x = xOf(angle, rad), y = yOf(angle, rad);
@@ -1691,6 +1711,28 @@
       requestAnimationFrame(frame);
     }
 
+    if (tuning) {
+      var st = sim.state();
+      var sample = [[.47,1,0],[.89,0,1],[1.69,1,1],[2.67,0,0],[3.35,1,0],[4.06,0,1],[4.91,0,0],[5.85,1,1]];
+      st.shards = sample.map(function(p) {
+        var sz=CFG.SHARD_SIZES[p[2]];
+        return {a:p[0]+TAU,ring:p[1],w:sz[0],h:sz[1]};
+      });
+      st.orbs=[{a:TAU+.47,ring:0,bait:true},{a:TAU+2.19,ring:1,bait:false},{a:TAU+3.65,ring:0,bait:true},{a:TAU+5.48,ring:1,bait:true}];
+      st.angle=TAU-.26; st.score=248; st.mult=2.5;
+      // Same star renderer; deterministic stars for side-by-side comparisons.
+      buildStars(mulberry32(410));
+      return { draw: function () {
+        resize();
+        st.rOut=CFG.R_OUT;
+        st.rIn=Math.max(.06, CFG.R_OUT - (changed('gap') ? previewPx(tuning.settings.gap) : defaultPx * (CFG.R_OUT-CFG.R_IN))/PX);
+        st.r=st.rOut;
+        clock=1.2;
+        ship=null; trail.length=0;
+        render(1);
+      } };
+    }
+
     canvas.addEventListener('pointerdown', onFlip, { passive: false });
     if (!window.PointerEvent) {
       canvas.addEventListener('touchstart', onFlip, { passive: false });
@@ -1728,5 +1770,5 @@
     };
   }
 
-  return { VERSION: apiVersion, createSim: createSim, boot: boot, CFG: CFG, omegaAt: omegaAt, reactionAt: reactionAt };
+  return { TUNE_DEFAULTS: TUNE_DEFAULTS, VERSION: apiVersion, createSim: createSim, boot: boot, CFG: CFG, omegaAt: omegaAt, reactionAt: reactionAt };
 });
