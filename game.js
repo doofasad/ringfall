@@ -373,8 +373,8 @@
       ringHot: 'rgba(255,255,255,0.34)',
       accent: '#ff6a3d',
       accentDim: 'rgba(255,106,61,0.55)',
-      probe: '#f4f8ff',
-      orb: 'rgba(214,255,240,0.92)',
+      probe: '#ffffff',
+      orb: 'rgba(198,214,222,0.95)',
       text: 'rgba(255,255,255,0.92)',
       dim: 'rgba(255,255,255,0.34)'
     };
@@ -468,9 +468,9 @@
         var fade = clamp(Math.min(edge + CFG.DESPAWN + 0.1, CFG.LOOKAHEAD - edge + 0.4), 0, 1);
         if (fade <= 0) { continue; }
         var wA = sh.w;
-        var ax = xOf(sh.a - wA, rr), ay = yOf(sh.a - wA, rr);
-        var bx = xOf(sh.a + wA, rr - sh.h), by = yOf(sh.a + wA, rr - sh.h);
-        var cx2 = xOf(sh.a + wA, rr + sh.h), cy2 = yOf(sh.a + wA, rr + sh.h);
+        var ax = xOf(sh.a + wA, rr), ay = yOf(sh.a + wA, rr);
+        var bx = xOf(sh.a - wA, rr - sh.h), by = yOf(sh.a - wA, rr - sh.h);
+        var cx2 = xOf(sh.a - wA, rr + sh.h), cy2 = yOf(sh.a - wA, rr + sh.h);
         ctx.globalAlpha = 0.92 * fade;
         ctx.fillStyle = COL.accent;
         ctx.beginPath();
@@ -492,7 +492,7 @@
         ctx.beginPath();
         ctx.arc(ox, oy, orbR * 2.3, 0, TAU);
         ctx.fill();
-        ctx.globalAlpha = o.bait ? 0.95 : 0.62;
+        ctx.globalAlpha = o.bait ? 0.92 : 0.5;
         ctx.beginPath();
         ctx.arc(ox, oy, orbR, 0, TAU);
         ctx.fill();
@@ -583,7 +583,7 @@
       if (s.mult > 1.02 && s.running) {
         ctx.fillStyle = COL.accent;
         ctx.font = font(PX * 0.048, 700);
-        ctx.fillText('x' + s.mult.toFixed(2).replace(/0$/, ''), CX, CY + PX * 0.245);
+        ctx.fillText('x' + (Math.round(s.mult * 10) / 10), CX, CY + PX * 0.245);
       }
 
       if (!s.running) {
