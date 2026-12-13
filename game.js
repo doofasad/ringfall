@@ -830,9 +830,9 @@
     function hullPath(g) {
       g.beginPath();
       g.moveTo(1.00, 0);
-      g.lineTo(0.55, 0.055);
-      g.lineTo(0.28, 0.085);
-      g.lineTo(0.02, 0.33);
+      g.lineTo(0.56, 0.105);
+      g.lineTo(0.30, 0.150);
+      g.lineTo(0.02, 0.345);
       g.lineTo(-0.34, 0.66);
       g.lineTo(-0.57, 0.62);
       g.lineTo(-0.40, 0.235);
@@ -849,8 +849,8 @@
       g.lineTo(-0.57, -0.62);
       g.lineTo(-0.34, -0.66);
       g.lineTo(0.02, -0.33);
-      g.lineTo(0.28, -0.085);
-      g.lineTo(0.55, -0.055);
+      g.lineTo(0.30, -0.150);
+      g.lineTo(0.56, -0.105);
       g.closePath();
     }
 
@@ -936,10 +936,10 @@
       g.save();
       g.translate(0.38, 0);
       var cg = g.createLinearGradient(0, -0.10, 0, 0.10);
-      cg.addColorStop(0, '#08202f');
-      cg.addColorStop(1, '#1d6480');
+      cg.addColorStop(0, '#04141f');
+      cg.addColorStop(1, '#0d4a63');
       g.beginPath();
-      g.ellipse(0, 0, 0.185, 0.098, 0, 0, TAU);
+      g.ellipse(0, 0, 0.200, 0.110, 0, 0, TAU);
       g.fillStyle = cg;
       g.fill();
       g.strokeStyle = 'rgba(178,224,250,0.85)';
@@ -948,7 +948,7 @@
       g.globalAlpha = 0.95;
       g.fillStyle = '#ffffff';
       g.beginPath();
-      g.ellipse(0.055, -0.028, 0.062, 0.026, -0.35, 0, TAU);
+      g.ellipse(0.060, -0.032, 0.070, 0.028, -0.35, 0, TAU);
       g.fill();
       g.globalAlpha = 0.30;
       g.beginPath();
@@ -990,7 +990,7 @@
     }
 
     function drawShip(s, angle, rad) {
-      var L = PX * 0.062;
+      var L = PX * 0.070;
       if (!ship || Math.abs(ship.L - L) > 0.02) { buildShip(L); }
 
       var x = xOf(angle, rad), y = yOf(angle, rad);
