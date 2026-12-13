@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.14';
+  var apiVersion = '2026-12-13.15';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -1300,11 +1300,16 @@
 
       var i, ny, flick, len;
 
-      // engine haze
-      ctx.globalAlpha = 0.09 + 0.06 * speedN;
-      ctx.fillStyle = '#7fe3ff';
+      // engine haze: a soft gradient, never a flat disc behind the hull
+      var hazeR = 0.40 + plumeLen * 0.60;
+      var haze = ctx.createRadialGradient(-1.02, 0, 0, -1.02, 0, hazeR);
+      haze.addColorStop(0, 'rgba(127,227,255,' + (0.16 + 0.10 * speedN) + ')');
+      haze.addColorStop(0.5, 'rgba(127,227,255,' + (0.05 + 0.04 * speedN) + ')');
+      haze.addColorStop(1, 'rgba(127,227,255,0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = haze;
       ctx.beginPath();
-      ctx.arc(-1.02, 0, 0.40 + plumeLen * 0.55, 0, TAU);
+      ctx.arc(-1.02, 0, hazeR, 0, TAU);
       ctx.fill();
 
       for (i = 0; i < 2; i++) {
