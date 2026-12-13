@@ -21,6 +21,10 @@
 
   var TAU = Math.PI * 2;
 
+  // User-selected sizes, in CSS pixels at 390px on the short side.
+  var TUNE_DEFAULTS = Object.freeze({orbit:330, gap:55, planet:85, ship:45,
+    rockMin:40, rockMax:60, satellite:45, cell:25, outline:1});
+
   var CFG = {
     STEP: 1 / 120,          // fixed simulation step, every frame rate
     MAX_FRAME: 0.25,        // clamp a stalled frame
@@ -31,7 +35,7 @@
     DIFF_FLAT: 220,         // points that pass before anything gets harder
     DIFF_FULL: 1150,        // points where the ceiling is reached
     ORB_GAP: 0.055,         // clear margin a cell keeps from any rock, world units
-    R_IN: 0.60,             // ring radii, 1.0 = half the playfield
+    R_IN: 0.92 * (1 - 2 * TUNE_DEFAULTS.gap / TUNE_DEFAULTS.orbit),             // ring radii, 1.0 = half the playfield
     R_OUT: 0.92,
     SHRINK: 0.09,           // how much the rings contract over the ramp
     PROBE_R: 0.0330,       // the probe is the hull now, not a point
@@ -420,23 +424,15 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.24';
-
-  var REF_PX = (195 - Math.max(8, 390 * .022)) * .98;
-  var TUNE_DEFAULTS = Object.freeze({
-    orbit: +(REF_PX * CFG.R_OUT * 2).toFixed(1), gap: +(REF_PX * (CFG.R_OUT - CFG.R_IN)).toFixed(1),
-    planet: +(REF_PX * .4).toFixed(1), ship: +(REF_PX * .151 * 1.42 * 1.98 + 3).toFixed(1),
-    rockMin: 23, rockMax: 40, satellite: 29.1, cell: +(REF_PX * CFG.ORB_R * 1.34 * 4).toFixed(1), outline: 3
-  });
+  var apiVersion = '2026-12-13.25';
 
   function boot(canvas, tuning) {
     var ctx = canvas.getContext('2d', { alpha: false });
     var sim = createSim(tuning ? {seed: 29, best: 842} : { seed: (Date.now() % 2147483647) || 7, best: readBest() });
-    function changed(key) { return tuning && tuning.settings[key] !== TUNE_DEFAULTS[key]; }
-    var defaultPx;
-    function artPx() { return tuning ? defaultPx : PX; }
-    function inkWidth(base) { return changed('outline') ? base * tuning.settings.outline / 3 : base; }
+    function sizes() { return tuning ? tuning.settings : TUNE_DEFAULTS; }
+    function inkWidth(base) { return base * sizes().outline / 3; }
     function previewPx(n) { return n * Math.min(W,H) / 390; }
+    function shipLength() { return Math.max(3,(previewPx(sizes().ship) - inkWidth(3))/1.98); }
 
     var W = 0, H = 0, DPR = 1, PX = 1, CX = 0, CY = 0, ARENA = 1, BAND = 0, SIDEB = 0, HUDMODE = 'centre';
     var bgGrad = null, vigGrad = null, planetGrad = null, atmoGrad = null, planetKey = -1;
@@ -496,10 +492,7 @@
       canvas.height = Math.round(H * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-      var short = Math.min(W, H);
-      PX = (short / 2 - Math.max(8, short * 0.022)) * 0.98;
-      defaultPx = PX;
-      if (changed('orbit')) { PX = previewPx(tuning.settings.orbit) / (2 * CFG.R_OUT); }
+      PX = previewPx(sizes().orbit) / (2 * CFG.R_OUT);
       CX = W / 2;
       CY = H / 2;
       ARENA = PX * CFG.R_OUT;
@@ -520,7 +513,7 @@
       planetKey = -1;
     }
 
-    function planetRadius() { return changed('planet') ? previewPx(tuning.settings.planet) / 2 : artPx() * 0.200; }
+    function planetRadius() { return previewPx(sizes().planet) / 2; }
 
     function buildPlanet() {
       var R = planetRadius();
@@ -682,7 +675,7 @@
     }
 
     function spawnDeath(s) {
-      var L = PX * .151 * SHIP_SCALE;
+      var L = shipLength();
       if (!ship || Math.abs(ship.L-L)>.02) { buildShip(L); }
       var x=xOf(s.angle,s.r),y=yOf(s.angle,s.r), angle=lastJetAngle;
       var c=Math.cos(angle), sn=Math.sin(angle), directions=[[-.20,-1.0],[-.28,1.03],[.54,-.66],[1.22,.22],[-.70,.55],[-1.18,-.23]];
@@ -944,13 +937,11 @@
       var skin = ROCK_SKINS[v.skin];
       var ca = Math.cos(sh.a), sa = Math.sin(sh.a);
       var cx = CX + ca * sr * PX, cy = CY + sa * sr * PX;
-      var rPx = sh.h * artPx() * v.vs;
-      var tPx = sh.w * (tuning ? (sh.ring ? CFG.R_OUT : CFG.R_IN) : sr) * artPx() * v.vs;
-      if (changed('rockMin') || changed('rockMax')) {
-        var d = previewPx(lerp(tuning.settings.rockMin,tuning.settings.rockMax,(v.vs-1.70)/.50));
-        var factor = Math.max(1,d-inkWidth(3)) / (2 * Math.max(rPx,tPx));
-        rPx *= factor; tPx *= factor;
-      }
+      var rPx = sh.h;
+      var tPx = sh.w * (sh.ring ? CFG.R_OUT : CFG.R_IN);
+      var d = previewPx(lerp(sizes().rockMin,sizes().rockMax,(v.vs-1.70)/.50));
+      var factor = Math.max(1,d-inkWidth(3)) / (2 * Math.max(rPx,tPx));
+      rPx *= factor; tPx *= factor;
       var rot = v.phase + v.spin * clock;
       var cr = Math.cos(rot), srn = Math.sin(rot);
       var i, p, R, T, x, y;
@@ -1071,7 +1062,7 @@
       var bob = Math.sin(clock * 0.8 + v.phase) * 1.6;
       var ringPx = sr * PX + bob;
       var cx = CX + ca * ringPx, cy = CY + sa * ringPx;
-      var u = changed('satellite') ? Math.max(2, (previewPx(tuning.settings.satellite) - inkWidth(2.4)) / 2.48) : Math.max(5.5, sh.h * artPx() * 1.55);
+      var u = Math.max(2, (previewPx(sizes().satellite) - inkWidth(2.4)) / 2.48);
       var rot = v.phase + clock * 0.20;
       var cr = Math.cos(rot), srn = Math.sin(rot);
       var i, RR, TT, side, quad, p, ang;
@@ -1188,7 +1179,7 @@
       var orr = o.ring === 1 ? s.rOut : s.rIn;
       var x = xOf(o.a, orr), y = yOf(o.a, orr);
       var pulse = 1 + 0.14 * Math.sin(clock * 4.2 + o.a * 3);
-      var r = changed('cell') ? previewPx(tuning.settings.cell) * (o.bait ? 1 : 1.02 / 1.34) * pulse / 4 : CFG.ORB_R * artPx() * (o.bait ? 1.34 : 1.02) * pulse;
+      var r = previewPx(sizes().cell) * (o.bait ? 1 : 1.02 / 1.34) * pulse / 4;
 
       // the glow is the tell: if it blooms, you can take it
       var glowA = 0.34 + 0.16 * Math.sin(clock * 4.2 + o.a * 3);
@@ -1248,7 +1239,6 @@
     var ship = null;
     var plumeLen = 0.60;
     var SHIP_UW = 2.16, SHIP_UH = 1.56, SHIP_SS = 6;
-    var SHIP_SCALE = 1.42;          // cartoon proportions, not a dart
 
     // Chunky cartoon jet: fat fuselage, rounded nose, big canopy, thick swept
     // wings, tail fins. One closed path so the outline follows it exactly.
@@ -1372,7 +1362,7 @@
     }
 
     function drawShip(s, angle, rad) {
-      var L = changed('ship') ? Math.max(3,(previewPx(tuning.settings.ship)-inkWidth(3))/1.98) : artPx() * 0.151 * SHIP_SCALE;
+      var L = shipLength();
       if (!ship || Math.abs(ship.L - L) > 0.02) { buildShip(L); }
 
       var x = xOf(angle, rad), y = yOf(angle, rad);
@@ -1780,7 +1770,7 @@
       return { draw: function () {
         resize();
         st.rOut=CFG.R_OUT;
-        st.rIn=Math.max(.06, CFG.R_OUT - (changed('gap') ? previewPx(tuning.settings.gap) : defaultPx * (CFG.R_OUT-CFG.R_IN))/PX);
+        st.rIn=Math.max(.06, CFG.R_OUT - previewPx(sizes().gap)/PX);
         st.r=st.rOut;
         clock=1.2;
         ship=null; trail.length=0;
@@ -1808,7 +1798,7 @@
 
     buildStars();
     resize();
-    buildShip(PX * .151 * SHIP_SCALE);
+    buildShip(shipLength());
     shipParts();
     burstImage();
     if (window.ResizeObserver) {
