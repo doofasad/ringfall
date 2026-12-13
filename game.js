@@ -594,13 +594,13 @@
         ctx.font = font(PX * 0.20, 700);
         ctx.fillText(String(Math.floor(s.score)), CX, CY - PX * 0.02);
         ctx.fillStyle = s.newBest ? COL.accent : COL.dim;
-        ctx.font = font(PX * 0.045, 600);
+        ctx.font = font(PX * 0.052, 600);
         ctx.fillText(s.newBest ? 'NEW BEST' : 'BEST ' + s.best, CX, CY + PX * 0.13);
         var pulse2 = 0.55 + 0.45 * Math.sin(performance.now() / 320);
         ctx.globalAlpha = s.deadT < CFG.RESTART_LOCK ? 0.25 : pulse2;
         ctx.fillStyle = COL.accent;
-        ctx.font = font(PX * 0.05, 700);
-        ctx.fillText('TAP TO RETRY', CX, CY + PX * 0.30);
+        ctx.font = font(PX * 0.062, 700);
+        ctx.fillText('TAP TO RETRY', CX, CY + PX * 0.31);
         ctx.globalAlpha = 1;
       }
 
@@ -676,8 +676,6 @@
         sim.step(CFG.STEP);
         acc -= CFG.STEP;
         syncEffects();
-        var st = sim.state();
-        if (!st.running) { acc = 0; }
       }
       tickFx(dt);
 
