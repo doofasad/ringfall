@@ -30,6 +30,7 @@
     MAX_FRAME: 0.25,        // clamp a stalled frame
     FLIP_TIME: 0.14,        // seconds to cross between rings
     RAMP: 55,               // seconds to reach full difficulty
+    INNER_SPEED: 1.12,       // inner lane angular speed relative to outer
     OMEGA_MIN: 1.10,        // rad/s at score 0, a walk before it is a run
     OMEGA_MAX: 2.75,        // rad/s at the ceiling, unchanged
     DIFF_FLAT: 220,         // points that pass before anything gets harder
@@ -124,6 +125,7 @@
         rOut: CFG.R_OUT,
         flipping: false,
         omega: omegaAt(0),
+        lanePhase: [0, 0],
         shards: [],
         orbs: [],
         score: 0,
@@ -167,6 +169,9 @@
         w = omegaAt(proj);
       }
       var arrive = s.t + ahead / w;
+      // Budget for the faster lane even when the ship starts on the slower one.
+      var fast = w * CFG.INNER_SPEED;
+      var ceiling = CFG.OMEGA_MAX * CFG.INNER_SPEED;
       var shrink = shrinkAt(proj);
       var react = reactionAt(proj);
       var rIn = CFG.R_IN * shrink;
@@ -181,13 +186,17 @@
       } else {
         repeat = runLen < 2 && rnd() < 0.34;
         ring = repeat ? lastShard.ring : 1 - lastShard.ring;
-        var hitA = size[0] + CFG.PROBE_R / (ring === 1 ? rOut : rIn);
-        var prevHit = lastShard.w + CFG.PROBE_R / (lastShard.ring === 1 ? rOut : rIn);
+        var hitA = size[0] + CFG.PROBE_R / ((ring === 1 ? CFG.R_OUT : CFG.R_IN) * (1-CFG.SHRINK));
+        var prevHit = lastShard.w + CFG.PROBE_R / ((lastShard.ring === 1 ? CFG.R_OUT : CFG.R_IN) * (1-CFG.SHRINK));
         if (repeat) {
           wide = rnd() < 0.60;
-          gapA = prevHit + hitA + w * (0.20 + (wide ? 0.36 : 0));
+          gapA = prevHit + hitA + fast * (0.20 + (wide ? 0.36 : 0));
         } else {
-          gapA = (prevHit + hitA + w * (react + CFG.FLIP_TIME)) * (1 + 0.22 * rnd());
+          // The projected speed tunes feel; a hard floor still guarantees a
+          // flip window if a pickup jumps the score straight to the ceiling.
+          var clear = Math.max(fast * (react + CFG.FLIP_TIME + CFG.STEP),
+                               ceiling * (CFG.FLIP_TIME + CFG.STEP + .10));
+          gapA = (prevHit + hitA + clear) * (1 + 0.22 * rnd());
         }
       }
 
@@ -201,9 +210,9 @@
           b: a,
           ringA: lastShard.ring,
           ringB: ring,
-          hitA: lastShard.w + CFG.PROBE_R / (lastShard.ring === 1 ? rOut : rIn),
-          hitB: shard.w + CFG.PROBE_R / (ring === 1 ? rOut : rIn),
-          omega: w,
+          hitA: prevHit,
+          hitB: hitA,
+          omega: fast,
           react: react,
           arrive: arrive
         });
@@ -213,7 +222,7 @@
       lastShard = shard;
       genA = a;
 
-      placeOrb(shard, w, wide, rIn, rOut);
+      placeOrb(shard, fast, wide, rIn, rOut);
     }
 
     // Two kinds of orb. The bait orb sits on the ring the probe has to leave,
@@ -325,7 +334,7 @@
       if (!s.running) { s.deadT += dt; return; }
 
       s.t += dt;
-      s.omega = omegaAt(s.score);
+      var baseOmega = omegaAt(s.score);
       var shrink = shrinkAt(s.score);
       s.rIn = CFG.R_IN * shrink;
       s.rOut = CFG.R_OUT * shrink;
@@ -333,7 +342,8 @@
       prevAngle = s.angle;
       prevR = s.r;
 
-      s.angle += s.omega * dt;
+      s.lanePhase[0] += baseOmega * CFG.INNER_SPEED * dt;
+      s.lanePhase[1] += baseOmega * dt;
 
       var target = ringR(s.ring);
       if (s.flipping) {
@@ -345,6 +355,13 @@
       } else {
         s.r = target;
       }
+
+      // Blend by actual radial position; a mid-transfer reversal does not snap
+      // the angular velocity to the newly requested lane.
+      var radialMid = (prevR + s.r) * 0.5;
+      var inner = clamp((s.rOut - radialMid) / (s.rOut - s.rIn), 0, 1);
+      s.omega = baseOmega * lerp(1, CFG.INNER_SPEED, inner);
+      s.angle += s.omega * dt;
 
       s.score += CFG.PASSIVE * dt;
 
@@ -424,7 +441,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.25';
+  var apiVersion = '2026-12-13.26';
 
   function boot(canvas, tuning) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -904,10 +921,10 @@
     }
 
     function heatOf(st) {
-      return clamp((st.omega - CFG.OMEGA_MIN) / (CFG.OMEGA_MAX - CFG.OMEGA_MIN), 0, 1);
+      return diffAt(st.score);
     }
 
-    function drawLane(r, hot, heat) {
+    function drawLane(r, hot, heat, phase) {
       var pr = r * PX;
       ctx.setLineDash([]);
       ctx.globalAlpha = hot ? 0.30 : 0.16;
@@ -922,7 +939,7 @@
       ctx.strokeStyle = hot ? COL.laneHot : COL.lane;
       ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.arc(CX, CY, pr, 0, TAU);
+      ctx.arc(CX, CY, pr, phase % TAU, phase % TAU + TAU);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
@@ -1492,8 +1509,8 @@
       // gets harder: the only cue that the run has stepped up, and it says
       // nothing out loud.
       var heat = heatOf(s);
-      drawLane(s.rIn, s.ring === 0 && s.running, heat);
-      drawLane(s.rOut, s.ring === 1 && s.running, heat);
+      drawLane(s.rIn, s.ring === 0 && s.running, heat, s.lanePhase[0]);
+      drawLane(s.rOut, s.ring === 1 && s.running, heat, s.lanePhase[1]);
 
       // asteroids
       for (i = 0; i < s.shards.length; i++) { drawShard(s.shards[i], s); }
