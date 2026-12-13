@@ -489,14 +489,14 @@
     // ---- asteroid shape, built once per shard
     function rockOf(sh) {
       if (sh._vis) { return sh._vis; }
-      var n = 9, i, pts = [], seed = sh.a * 37.13 + sh.ring * 11.7;
+      var n = 7, i, pts = [], seed = sh.a * 37.13 + sh.ring * 11.7;
       function rnd() {
         seed = (seed * 16807) % 2147483647;
         return seed / 2147483647;
       }
       for (i = 0; i < n; i++) {
         var phi = (i / n) * TAU + (rnd() - 0.5) * 0.28;
-        var j = 0.74 + rnd() * 0.26;
+        var j = 0.58 + rnd() * 0.42;
         pts.push({ c: Math.cos(phi) * j, s: Math.sin(phi) * j });
       }
       sh._vis = {
@@ -808,32 +808,32 @@
     // scaled down when drawn, so the silhouette is antialiased instead of ragged.
     var ship = null;
     var plumeLen = 0.60;
-    var SHIP_UW = 2.16, SHIP_UH = 1.46, SHIP_SS = 6;
+    var SHIP_UW = 2.12, SHIP_UH = 1.52, SHIP_SS = 6;
 
     function hullPath(g) {
       g.beginPath();
       g.moveTo(1.00, 0);
-      g.lineTo(0.62, 0.085);
-      g.lineTo(0.34, 0.115);
-      g.lineTo(0.06, 0.40);
-      g.lineTo(-0.30, 0.60);
-      g.lineTo(-0.50, 0.565);
-      g.lineTo(-0.34, 0.255);
-      g.lineTo(-0.74, 0.235);
-      g.lineTo(-0.96, 0.185);
-      g.lineTo(-0.96, 0.055);
-      g.lineTo(-0.72, 0.065);
-      g.lineTo(-0.60, 0.00);
-      g.lineTo(-0.72, -0.065);
-      g.lineTo(-0.96, -0.055);
-      g.lineTo(-0.96, -0.185);
-      g.lineTo(-0.74, -0.235);
-      g.lineTo(-0.34, -0.255);
-      g.lineTo(-0.50, -0.565);
-      g.lineTo(-0.30, -0.60);
-      g.lineTo(0.06, -0.40);
-      g.lineTo(0.34, -0.115);
-      g.lineTo(0.62, -0.085);
+      g.lineTo(0.55, 0.055);
+      g.lineTo(0.28, 0.085);
+      g.lineTo(0.02, 0.33);
+      g.lineTo(-0.34, 0.66);
+      g.lineTo(-0.57, 0.62);
+      g.lineTo(-0.40, 0.235);
+      g.lineTo(-0.78, 0.215);
+      g.lineTo(-1.00, 0.165);
+      g.lineTo(-1.00, 0.050);
+      g.lineTo(-0.74, 0.058);
+      g.lineTo(-0.62, 0.00);
+      g.lineTo(-0.74, -0.058);
+      g.lineTo(-1.00, -0.050);
+      g.lineTo(-1.00, -0.165);
+      g.lineTo(-0.78, -0.215);
+      g.lineTo(-0.40, -0.235);
+      g.lineTo(-0.57, -0.62);
+      g.lineTo(-0.34, -0.66);
+      g.lineTo(0.02, -0.33);
+      g.lineTo(0.28, -0.085);
+      g.lineTo(0.55, -0.055);
       g.closePath();
     }
 
@@ -868,10 +868,10 @@
       g.globalAlpha = 0.32;
       g.fillStyle = '#1b2534';
       g.beginPath();
-      g.moveTo(0.10, -0.44);
-      g.lineTo(-0.52, -0.60);
-      g.lineTo(-0.52, -0.20);
-      g.lineTo(0.10, -0.10);
+      g.moveTo(0.06, -0.34);
+      g.lineTo(-0.55, -0.64);
+      g.lineTo(-0.55, -0.18);
+      g.lineTo(0.06, -0.08);
       g.closePath();
       g.fill();
 
@@ -882,10 +882,10 @@
       var lines = [
         [0.30, 0.10, -0.52, 0.10],
         [0.30, -0.10, -0.52, -0.10],
-        [0.06, 0.34, -0.30, 0.26],
-        [0.06, -0.34, -0.30, -0.26],
-        [-0.30, 0.21, -0.30, 0.55],
-        [-0.30, -0.21, -0.30, -0.55],
+        [0.03, 0.30, -0.36, 0.24],
+        [0.03, -0.30, -0.36, -0.24],
+        [-0.34, 0.20, -0.34, 0.60],
+        [-0.34, -0.20, -0.34, -0.60],
         [-0.66, 0.06, -0.66, 0.20],
         [-0.66, -0.06, -0.66, -0.20]
       ];
@@ -906,18 +906,18 @@
       // engine bells
       g.globalAlpha = 1;
       g.fillStyle = '#141b25';
-      g.beginPath(); g.arc(-0.885, 0.115, 0.072, 0, TAU); g.fill();
-      g.beginPath(); g.arc(-0.885, -0.115, 0.072, 0, TAU); g.fill();
+      g.beginPath(); g.arc(--0.905, 0.110, 0.070, 0, TAU); g.fill();
+      g.beginPath(); g.arc(--0.905, -0.110, 0.070, 0, TAU); g.fill();
       g.strokeStyle = '#8194aa';
       g.lineWidth = 0.024;
-      g.beginPath(); g.arc(-0.885, 0.115, 0.072, 0, TAU); g.stroke();
-      g.beginPath(); g.arc(-0.885, -0.115, 0.072, 0, TAU); g.stroke();
+      g.beginPath(); g.arc(--0.905, 0.110, 0.070, 0, TAU); g.stroke();
+      g.beginPath(); g.arc(--0.905, -0.110, 0.070, 0, TAU); g.stroke();
       g.restore();
 
       // cockpit: dark glass, frame, and the specular glint that sells the scale
       g.globalAlpha = 1;
       g.save();
-      g.translate(0.40, 0);
+      g.translate(0.38, 0);
       var cg = g.createLinearGradient(0, -0.10, 0, 0.10);
       cg.addColorStop(0, '#08202f');
       cg.addColorStop(1, '#1d6480');
@@ -944,16 +944,16 @@
       hullPath(g);
       g.clip();
       g.globalAlpha = 1;
-      g.strokeStyle = 'rgba(140,205,255,0.50)';
-      g.lineWidth = 0.15;
+      g.strokeStyle = 'rgba(140,205,255,0.40)';
+      g.lineWidth = 0.10;
       hullPath(g);
       g.stroke();
       g.save();
       g.beginPath();
       g.rect(-1.35, 0, 2.7, 0.90);
       g.clip();
-      g.strokeStyle = 'rgba(242,252,255,0.95)';
-      g.lineWidth = 0.17;
+      g.strokeStyle = 'rgba(242,252,255,0.80)';
+      g.lineWidth = 0.12;
       hullPath(g);
       g.stroke();
       g.restore();
@@ -961,8 +961,8 @@
       g.beginPath();
       g.rect(-1.35, -0.90, 2.7, 0.90);
       g.clip();
-      g.strokeStyle = 'rgba(5,9,16,0.85)';
-      g.lineWidth = 0.11;
+      g.strokeStyle = 'rgba(5,9,16,0.80)';
+      g.lineWidth = 0.10;
       hullPath(g);
       g.stroke();
       g.restore();
@@ -973,7 +973,7 @@
     }
 
     function drawShip(s, angle, rad) {
-      var L = PX * 0.058;
+      var L = PX * 0.062;
       if (!ship || Math.abs(ship.L - L) > 0.02) { buildShip(L); }
 
       var x = xOf(angle, rad), y = yOf(angle, rad);
@@ -992,13 +992,6 @@
       var wantLen = (0.40 + 0.55 * speedN) * (s.flipping ? 0.40 : 1);
       plumeLen += (wantLen - plumeLen) * 0.25;
 
-      // separation halo so the hull never sinks into the black
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = '#04070d';
-      ctx.beginPath();
-      ctx.arc(x, y, L * 1.55, 0, TAU);
-      ctx.fill();
-
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(head + bank);
@@ -1014,23 +1007,23 @@
       ctx.fill();
 
       for (i = 0; i < 2; i++) {
-        ny = i === 0 ? 0.115 : -0.115;
+        ny = i === 0 ? 0.110 : -0.110;
         flick = 0.85 + 0.15 * Math.sin(clock * 41 + i * 1.9);
         len = plumeLen * flick;
         ctx.globalAlpha = 0.32;
         ctx.fillStyle = '#4fbdf5';
         ctx.beginPath();
-        ctx.moveTo(-0.90, ny + 0.085);
-        ctx.lineTo(-0.90 - len, ny);
-        ctx.lineTo(-0.90, ny - 0.085);
+        ctx.moveTo(-0.92, ny + 0.082);
+        ctx.lineTo(-0.92 - len, ny);
+        ctx.lineTo(-0.92, ny - 0.082);
         ctx.closePath();
         ctx.fill();
         ctx.globalAlpha = 0.75;
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.moveTo(-0.90, ny + 0.040);
-        ctx.lineTo(-0.90 - len * 0.45, ny);
-        ctx.lineTo(-0.90, ny - 0.040);
+        ctx.moveTo(-0.92, ny + 0.038);
+        ctx.lineTo(-0.92 - len * 0.45, ny);
+        ctx.lineTo(-0.92, ny - 0.038);
         ctx.closePath();
         ctx.fill();
       }
@@ -1040,11 +1033,11 @@
 
       // hot nozzle cores sit on top of the bells
       for (i = 0; i < 2; i++) {
-        ny = i === 0 ? 0.115 : -0.115;
+        ny = i === 0 ? 0.110 : -0.110;
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = '#e8fbff';
         ctx.beginPath();
-        ctx.arc(-0.885, ny, 0.040, 0, TAU);
+        ctx.arc(-0.905, ny, 0.040, 0, TAU);
         ctx.fill();
       }
 
@@ -1053,12 +1046,12 @@
       ctx.globalAlpha = 0.30 + 0.70 * blink;
       ctx.fillStyle = '#ff9a55';
       ctx.beginPath();
-      ctx.arc(-0.44, 0.575, 0.055, 0, TAU);
+      ctx.arc(-0.46, 0.635, 0.055, 0, TAU);
       ctx.fill();
       ctx.globalAlpha = 0.30 + 0.70 * (1 - blink);
       ctx.fillStyle = '#8fe9ff';
       ctx.beginPath();
-      ctx.arc(-0.44, -0.575, 0.055, 0, TAU);
+      ctx.arc(-0.46, -0.635, 0.055, 0, TAU);
       ctx.fill();
 
       if (hullFlash > 0) {
