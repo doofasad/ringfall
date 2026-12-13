@@ -776,9 +776,9 @@
       var orr = o.ring === 1 ? s.rOut : s.rIn;
       var x = xOf(o.a, orr), y = yOf(o.a, orr);
       var pulse = 1 + 0.14 * Math.sin(clock * 4.2 + o.a * 3);
-      var r = CFG.ORB_R * PX * (o.bait ? 1.75 : 1.35) * pulse;
+      var r = CFG.ORB_R * PX * (o.bait ? 1.50 : 1.15) * pulse;
 
-      ctx.globalAlpha = o.bait ? 0.26 : 0.16;
+      ctx.globalAlpha = o.bait ? 0.20 : 0.12;
       ctx.fillStyle = COL.ice;
       ctx.beginPath();
       ctx.arc(x, y, r * 2.7, 0, TAU);
@@ -802,8 +802,8 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.PI / 4 + clock * 0.5);
-      ctx.globalAlpha = o.bait ? 1 : 0.9;
-      ctx.fillStyle = '#eafdff';
+      ctx.globalAlpha = o.bait ? 0.98 : 0.85;
+      ctx.fillStyle = '#dff8ff';
       ctx.beginPath();
       ctx.rect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
       ctx.fill();
