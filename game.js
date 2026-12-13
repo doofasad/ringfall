@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.21';
+  var apiVersion = '2026-12-13.22';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -1553,12 +1553,8 @@
 
       drawHud(s);
 
-      if (flash > 0) {
-        ctx.globalAlpha = flash * 0.07;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, W, H);
-        ctx.globalAlpha = 1;
-      }
+      // no full-screen flash: it lifted the whole field to grey and the burst
+      // is the loud moment. The shake carries the hit.
     }
 
     function drawHud(s) {
