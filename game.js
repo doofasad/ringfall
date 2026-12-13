@@ -906,12 +906,12 @@
       // engine bells
       g.globalAlpha = 1;
       g.fillStyle = '#141b25';
-      g.beginPath(); g.arc(--0.905, 0.110, 0.070, 0, TAU); g.fill();
-      g.beginPath(); g.arc(--0.905, -0.110, 0.070, 0, TAU); g.fill();
+      g.beginPath(); g.arc(-0.905, 0.110, 0.070, 0, TAU); g.fill();
+      g.beginPath(); g.arc(-0.905, -0.110, 0.070, 0, TAU); g.fill();
       g.strokeStyle = '#8194aa';
       g.lineWidth = 0.024;
-      g.beginPath(); g.arc(--0.905, 0.110, 0.070, 0, TAU); g.stroke();
-      g.beginPath(); g.arc(--0.905, -0.110, 0.070, 0, TAU); g.stroke();
+      g.beginPath(); g.arc(-0.905, 0.110, 0.070, 0, TAU); g.stroke();
+      g.beginPath(); g.arc(-0.905, -0.110, 0.070, 0, TAU); g.stroke();
       g.restore();
 
       // cockpit: dark glass, frame, and the specular glint that sells the scale
