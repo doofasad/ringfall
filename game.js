@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.16';
+  var apiVersion = '2026-12-13.17';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -993,13 +993,13 @@
         ctx.moveTo(quad[0][0], quad[0][1]);
         for (i = 1; i < 4; i++) { ctx.lineTo(quad[i][0], quad[i][1]); }
         ctx.closePath();
-        ctx.fillStyle = '#16324f';
+        ctx.fillStyle = '#24507a';
         ctx.fill();
         ctx.strokeStyle = '#0a1119';
         ctx.lineWidth = 1.2;
         ctx.stroke();
         ctx.globalAlpha = 0.75 * fade;
-        ctx.strokeStyle = '#2e6a9e';
+        ctx.strokeStyle = '#6fa8d8';
         ctx.lineWidth = 0.9;
         ctx.beginPath();
         var m2 = P(0.44 * u, side * 0.92 * u), m3 = P(-0.44 * u, side * 0.92 * u);
@@ -1032,7 +1032,7 @@
         if (i === 0) { ctx.moveTo(p[0], p[1]); } else { ctx.lineTo(p[0], p[1]); }
       }
       ctx.closePath();
-      ctx.strokeStyle = 'rgba(255,59,59,0.72)';
+      ctx.strokeStyle = 'rgba(255,59,59,0.62)';
       ctx.lineWidth = 1.3;
       ctx.stroke();
       ctx.globalAlpha = 0.45 * fade;
@@ -1534,9 +1534,9 @@
         scoreSize = clamp(BAND * 0.135, 18, 36);
         bestY = BAND * 0.20;
         bestSize = clamp(BAND * 0.055, 10, 15);
-        multY = H - BAND * 0.26;
+        multY = H - BAND * 0.30;
         multSize = clamp(BAND * 0.11, 13, 30);
-        barY = H - BAND * 0.26 + multSize * 1.05;
+        barY = H - BAND * 0.30 + multSize * 1.02;
         barW = Math.min(W * 0.46, 240);
       } else if (HUDMODE === 'side') {
         scoreX = (CX - ARENA) / 2;
