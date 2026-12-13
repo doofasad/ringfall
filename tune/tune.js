@@ -59,6 +59,21 @@
       var k=f[0], row=document.createElement('div');row.className='row';
       row.innerHTML='<div class="rowtop"><label for="size-'+k+'">'+f[1]+'</label><output for="size-'+k+'"></output></div><div class="shipped" id="shipped-'+k+'">Shipped: '+shipped[k]+' px'+ (k==='rockMin'||k==='rockMax'?' (approx.)':'')+'</div><input id="size-'+k+'" type="range" min="'+f[2]+'" max="'+f[3]+'" step="0.1" aria-describedby="shipped-'+k+'">';
       rows[k]=[row.querySelector('input'),row.querySelector('output')];
+      var slider = rows[k][0], stepper = document.createElement('div');
+      stepper.className = 'stepper';
+      rows[k][1].after(stepper);
+      [1, -1].forEach(function(direction) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = direction < 0 ? '↓' : '↑';
+        button.setAttribute('aria-label', (direction < 0 ? 'Decrease ' : 'Increase ') + f[1].toLowerCase() + ' by 0.1 px');
+        button.addEventListener('click', function() {
+          var before = slider.value;
+          if (direction < 0) { slider.stepDown(); } else { slider.stepUp(); }
+          if (slider.value !== before) { slider.dispatchEvent(new Event('input', {bubbles:true})); }
+        });
+        stepper.append(button);
+      });
       rows[k][0].addEventListener('input',function(e){
         tuning.settings[k]=Number(e.target.value);
         if(k==='rockMin'&&tuning.settings.rockMin>tuning.settings.rockMax){tuning.settings.rockMax=tuning.settings.rockMin;}
