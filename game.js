@@ -26,8 +26,11 @@
     MAX_FRAME: 0.25,        // clamp a stalled frame
     FLIP_TIME: 0.14,        // seconds to cross between rings
     RAMP: 55,               // seconds to reach full difficulty
-    OMEGA_MIN: 1.50,        // rad/s at t=0
-    OMEGA_MAX: 2.75,        // rad/s late in a run
+    OMEGA_MIN: 1.10,        // rad/s at score 0, a walk before it is a run
+    OMEGA_MAX: 2.75,        // rad/s at the ceiling, unchanged
+    DIFF_FLAT: 220,         // points that pass before anything gets harder
+    DIFF_FULL: 1150,        // points where the ceiling is reached
+    ORB_GAP: 0.055,         // clear margin a cell keeps from any rock, world units
     R_IN: 0.60,             // ring radii, 1.0 = half the playfield
     R_OUT: 0.92,
     SHRINK: 0.09,           // how much the rings contract over the ramp
@@ -55,13 +58,21 @@
   function lerp(a, b, t) { return a + (b - a) * t; }
   function easeOut(t) { var u = 1 - t; return 1 - u * u * u; }
 
-  function omegaAt(t) { return lerp(CFG.OMEGA_MIN, CFG.OMEGA_MAX, easeOut(clamp(t / 90, 0, 1))); }
-  function shrinkAt(t) { return 1 - CFG.SHRINK * clamp(t / CFG.RAMP, 0, 1); }
-  function reactionAt(t) {
-    // the flip window a player is given, in seconds. Tightens to 170ms over the
-    // ramp, then keeps squeezing slowly so a run always ends eventually.
-    if (t <= CFG.RAMP) { return lerp(0.50, 0.17, clamp(t / CFG.RAMP, 0, 1)); }
-    return 0.17 * (1 - 0.34 * clamp((t - CFG.RAMP) / 60, 0, 1));
+  // Difficulty follows the score, not the clock: a player who is doing well
+  // meets a harder field, a player who is scraping by is left alone.
+  function diffAt(score) {
+    var u = clamp((score - CFG.DIFF_FLAT) / (CFG.DIFF_FULL - CFG.DIFF_FLAT), 0, 1);
+    return u * u * (3 - 2 * u);            // smoothstep: flat, gentle climb, ceiling
+  }
+  function omegaAt(score) { return lerp(CFG.OMEGA_MIN, CFG.OMEGA_MAX, diffAt(score)); }
+  function shrinkAt(score) { return 1 - CFG.SHRINK * diffAt(score); }
+  function reactionAt(score) {
+    // the flip window a player is given, in seconds. Half a second while the
+    // field is gentle, tightening to 170ms at the ceiling, then squeezing
+    // slowly past it so a run always ends eventually.
+    var d = diffAt(score);
+    if (score <= CFG.DIFF_FULL) { return lerp(0.50, 0.17, d); }
+    return 0.17 * (1 - 0.34 * clamp((score - CFG.DIFF_FULL) / (CFG.DIFF_FULL * 0.8), 0, 1));
   }
 
   function mulberry32(a) {
@@ -121,6 +132,7 @@
         pickupFx: null,
         orbsGot: 0,
         baitGot: 0,
+        orbBlocked: 0,
         flips: 0,
         best: best,
         newBest: false,
@@ -140,10 +152,19 @@
     // cover: leaving the hit box of the last shard, the flip's own angular
     // travel, and a reaction allowance. Same-ring repeats need no flip.
     function placeShard() {
-      var arrive = s.t + (genA - s.angle) / omegaAt(s.t);
-      var w = omegaAt(arrive);
-      var shrink = shrinkAt(arrive);
-      var react = reactionAt(arrive);
+      // Gap maths needs the speed the player will have when they get there, and
+      // speed now follows score. Project the score forward along the layout at
+      // this run's own scoring rate, then solve the gap against that.
+      var ahead = genA - s.angle;
+      var rate = s.t > 2 ? Math.max(CFG.PASSIVE, s.score / s.t) : CFG.PASSIVE;
+      var w = omegaAt(s.score), proj = s.score, it;
+      for (it = 0; it < 2; it++) {
+        proj = s.score + (ahead / w) * rate;
+        w = omegaAt(proj);
+      }
+      var arrive = s.t + ahead / w;
+      var shrink = shrinkAt(proj);
+      var react = reactionAt(proj);
       var rIn = CFG.R_IN * shrink;
       var rOut = CFG.R_OUT * shrink;
 
@@ -152,7 +173,7 @@
 
       if (!lastShard) {
         ring = 1;
-        gapA = 2.45;
+        gapA = CFG.PROBE_R / CFG.R_OUT + CFG.OMEGA_MIN * 4.1;   // first hit box lands at ~4s
       } else {
         repeat = runLen < 2 && rnd() < 0.34;
         ring = repeat ? lastShard.ring : 1 - lastShard.ring;
@@ -195,6 +216,41 @@
     // so taking it forces the crossing late (or, on a same-ring pair, forces a
     // flip out and back): points, and real risk. The safe orb sits on the ring
     // the probe is moving to, reached by crossing early, and is worth little.
+    // A cell is never laid on top of a rock: a clear margin along its own lane,
+    // and never at the same angular position as a rock on the other lane. The
+    // layout is rejected at spawn, so no draw-order trick is needed and nothing
+    // ends up hidden behind anything.
+    function orbClear(a, ring, rIn, rOut) {
+      var i, sh, sr, dt, orb = CFG.ORB_R * 1.7;
+      for (i = 0; i < s.shards.length; i++) {
+        sh = s.shards[i];
+        sr = sh.ring === 1 ? rOut : rIn;
+        dt = Math.abs(a - sh.a) * sr;
+        if (sh.ring === ring) {
+          if (dt < sh.w * sr + orb + CFG.ORB_GAP) { return false; }
+        } else if (dt < 0.105) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    // Keep the cell where the design wants it, but slide it inside its own
+    // window if a rock is too close. Deterministic: it never draws from the
+    // layout RNG, so the shard sequence is unchanged.
+    function orbFit(a, lo, hi, ring, rIn, rOut) {
+      if (hi <= lo) { return null; }
+      if (orbClear(a, ring, rIn, rOut)) { return a; }
+      var span = hi - lo, k, c;
+      for (k = 1; k <= 8; k++) {
+        c = a - span * (k / 9);
+        if (c >= lo && orbClear(c, ring, rIn, rOut)) { return c; }
+        c = a + span * (k / 9);
+        if (c <= hi && orbClear(c, ring, rIn, rOut)) { return c; }
+      }
+      return null;
+    }
+
     function placeOrb(shard, w, wide, rIn, rOut) {
       var prev = shard.prev;
       if (!prev || rnd() > 0.62) { return; }
@@ -206,22 +262,30 @@
       var end = shard.a - hitA;          // angle where this hit box begins
       var clearT = (shard.h + CFG.PROBE_R) / ((rOut - rIn) / CFG.FLIP_TIME);
 
+      var lo, hi, at;
       if (shard.ring === prev.ring) {
         if (!wide) { return; }
-        s.orbs.push({ a: (start + end) / 2, ring: shard.ring, bait: true, got: false });
+        lo = start + w * 0.02; hi = end - w * 0.02;
+        at = orbFit((start + end) / 2, lo, hi, shard.ring, rIn, rOut);
+        if (at === null) { s.orbBlocked++; return; }
+        s.orbs.push({ a: at, ring: shard.ring, bait: true, got: false });
         return;
       }
       if (rnd() < 0.58) {
         var lateA = end - w * (clearT + 0.035);
         if (lateA > start + w * 0.10) {
-          s.orbs.push({ a: lateA, ring: shard.ring, bait: true, got: false });
-          return;
+          at = orbFit(lateA, start + w * 0.10, lateA, shard.ring, rIn, rOut);
+          if (at !== null) {
+            s.orbs.push({ a: at, ring: shard.ring, bait: true, got: false });
+            return;
+          }
+          s.orbBlocked++;
         }
       }
-      var safeA = start + w * 0.16;
-      if (safeA < end - w * 0.12) {
-        s.orbs.push({ a: safeA, ring: prev.ring, bait: false, got: false });
-      }
+      lo = start + w * 0.10; hi = end - w * 0.12;
+      at = orbFit(start + w * 0.16, lo, hi, prev.ring, rIn, rOut);
+      if (at === null) { s.orbBlocked++; return; }
+      s.orbs.push({ a: at, ring: prev.ring, bait: false, got: false });
     }
 
     function fill() {
@@ -257,9 +321,8 @@
       if (!s.running) { s.deadT += dt; return; }
 
       s.t += dt;
-      var k = clamp(s.t / CFG.RAMP, 0, 1);
-      s.omega = omegaAt(s.t);
-      var shrink = shrinkAt(s.t);
+      s.omega = omegaAt(s.score);
+      var shrink = shrinkAt(s.score);
       s.rIn = CFG.R_IN * shrink;
       s.rOut = CFG.R_OUT * shrink;
 
@@ -357,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.9';
+  var apiVersion = '2026-12-13.10';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -381,8 +444,8 @@
       gold: '#ffc46b',
       goldHot: '#fff0cf',
       ice: '#9fe8ff',
-      rock: '#6b4a38',
-      rockDark: '#3a2b26',
+      rock: '#96705a',
+      rockDark: '#5c4335',
       hull: '#eef5ff',
       dim: 'rgba(255,255,255,0.34)'
     };
@@ -490,14 +553,14 @@
     // ---- asteroid shape, built once per shard
     function rockOf(sh) {
       if (sh._vis) { return sh._vis; }
-      var n = 7, i, pts = [], seed = sh.a * 37.13 + sh.ring * 11.7;
+      var n = 8, i, pts = [], seed = sh.a * 37.13 + sh.ring * 11.7;
       function rnd() {
         seed = (seed * 16807) % 2147483647;
         return seed / 2147483647;
       }
       for (i = 0; i < n; i++) {
-        var phi = (i / n) * TAU + (rnd() - 0.5) * 0.28;
-        var j = 0.58 + rnd() * 0.42;
+        var phi = (i / n) * TAU + (rnd() - 0.5) * 0.42;
+        var j = 0.40 + rnd() * 0.60;
         pts.push({ c: Math.cos(phi) * j, s: Math.sin(phi) * j });
       }
       sh._vis = {
@@ -664,7 +727,11 @@
       ctx.globalAlpha = 1;
     }
 
-    function drawLane(r, hot) {
+    function heatOf(st) {
+      return clamp((st.omega - CFG.OMEGA_MIN) / (CFG.OMEGA_MAX - CFG.OMEGA_MIN), 0, 1);
+    }
+
+    function drawLane(r, hot, heat) {
       var pr = r * PX;
       ctx.setLineDash([]);
       ctx.globalAlpha = hot ? 0.075 : 0.040;
@@ -674,7 +741,7 @@
       ctx.arc(CX, CY, pr, 0, TAU);
       ctx.stroke();
 
-      ctx.setLineDash([2, 8]);
+      ctx.setLineDash([2, 8 - 3.2 * heat]);
       ctx.globalAlpha = hot ? 0.72 : 0.34;
       ctx.strokeStyle = hot ? 'rgba(190,235,255,0.9)' : 'rgba(160,195,230,0.85)';
       ctx.lineWidth = 1.2;
@@ -685,7 +752,7 @@
       ctx.globalAlpha = 1;
     }
 
-    function drawRock(sh, s) {
+    function drawRock(sh, s, heatOf) {
       var sr = sh.ring === 1 ? s.rOut : s.rIn;
       var edge = sh.a - s.angle;
       var fade = clamp(Math.min(edge + CFG.DESPAWN + 0.1, CFG.LOOKAHEAD - edge + 0.4), 0, 1);
@@ -706,7 +773,7 @@
       ctx.fill();
 
       ctx.globalAlpha = 0.96 * fade;
-      ctx.fillStyle = COL.rockDark;
+      ctx.fillStyle = mixRGB([92,67,53], [116,66,46], heatOf(s));
       ctx.beginPath();
       for (i = 0; i < v.pts.length; i++) {
         p = v.pts[i];
@@ -718,14 +785,14 @@
       }
       ctx.closePath();
       ctx.fill();
-      ctx.globalAlpha = 0.34 * fade;
-      ctx.strokeStyle = 'rgba(196,150,120,0.9)';
+      ctx.globalAlpha = 0.52 * fade;
+      ctx.strokeStyle = 'rgba(214,172,140,0.95)';
       ctx.lineWidth = 1;
       ctx.stroke();
 
       // lit facet on the planet side
-      ctx.globalAlpha = 0.34 * fade;
-      ctx.fillStyle = '#a8795c';
+      ctx.globalAlpha = 0.42 * fade;
+      ctx.fillStyle = '#c08f6d';
       ctx.beginPath();
       var firstFacet = true;
       for (i = 0; i < v.pts.length; i++) {
@@ -741,8 +808,8 @@
       ctx.fill();
 
       // craters
-      ctx.globalAlpha = 0.55 * fade;
-      ctx.fillStyle = '#1a1310';
+      ctx.globalAlpha = 0.45 * fade;
+      ctx.fillStyle = '#3a2a20';
       for (i = 0; i < v.craters.length; i++) {
         var cr2 = v.craters[i];
         R = cr2.r * rPx;
@@ -796,10 +863,14 @@
       var pulse = 1 + 0.14 * Math.sin(clock * 4.2 + o.a * 3);
       var r = CFG.ORB_R * PX * (o.bait ? 1.50 : 1.15) * pulse;
 
-      ctx.globalAlpha = o.bait ? 0.20 : 0.12;
-      ctx.fillStyle = COL.ice;
+      var halo = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 2.1);
+      halo.addColorStop(0, o.bait ? 'rgba(159,232,255,0.30)' : 'rgba(159,232,255,0.20)');
+      halo.addColorStop(0.55, o.bait ? 'rgba(159,232,255,0.09)' : 'rgba(159,232,255,0.06)');
+      halo.addColorStop(1, 'rgba(159,232,255,0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(x, y, r * 2.7, 0, TAU);
+      ctx.arc(x, y, r * 2.1, 0, TAU);
       ctx.fill();
 
       if (o.bait) {
@@ -1127,12 +1198,15 @@
 
       drawPlanet(s);
 
-      // orbital lanes
-      drawLane(s.rIn, s.ring === 0 && s.running);
-      drawLane(s.rOut, s.ring === 1 && s.running);
+      // orbital lanes. The dashes tighten and the rock tone warms as the field
+      // gets harder: the only cue that the run has stepped up, and it says
+      // nothing out loud.
+      var heat = heatOf(s);
+      drawLane(s.rIn, s.ring === 0 && s.running, heat);
+      drawLane(s.rOut, s.ring === 1 && s.running, heat);
 
       // asteroids
-      for (i = 0; i < s.shards.length; i++) { drawRock(s.shards[i], s); }
+      for (i = 0; i < s.shards.length; i++) { drawRock(s.shards[i], s, heatOf); }
 
       // energy cells
       for (i = 0; i < s.orbs.length; i++) { drawCell(s.orbs[i], s); }
@@ -1241,7 +1315,7 @@
 
       if (HUDMODE === 'band') {
         scoreY = BAND * 0.62;
-        scoreSize = clamp(BAND * 0.185, 20, 52);
+        scoreSize = clamp(BAND * 0.135, 18, 36);
         bestY = BAND * 0.27;
         bestSize = clamp(BAND * 0.055, 10, 15);
         multY = H - BAND * 0.34;
@@ -1279,8 +1353,8 @@
         ctx.font = font(bestSize, 600);
         spaced('BEST ' + s.best, bestX, bestY, bestSize * 0.14);
 
-        ctx.fillStyle = 'rgba(214,228,242,0.62)';
-        ctx.font = font(scoreSize, 500);
+        ctx.fillStyle = 'rgba(196,214,232,0.40)';
+        ctx.font = font(scoreSize, 400);
         ctx.fillText(String(Math.floor(s.score)), scoreX, scoreY);
 
         if (s.mult > 1.02) {
