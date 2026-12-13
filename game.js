@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.22';
+  var apiVersion = '2026-12-13.24';
 
   var REF_PX = (195 - Math.max(8, 390 * .022)) * .98;
   var TUNE_DEFAULTS = Object.freeze({
@@ -447,8 +447,9 @@
     var streaks = [];
     var pops = [];
     var stars = [];
-    var shake = 0, flash = 0, hullFlash = 0;
-    var chroma = 0, wasFlipping = false, burst = null, burstSprite = null;
+    var hullFlash = 0, death = null, lastJetAngle = 0;
+    var HIT_STOP = .09, RETRY_AFTER = .49;
+    var chroma = 0, wasFlipping = false, burstSprite = null;
     var seenGraze = null, seenPickup = null, seenDead = false;
     var clock = 0;
 
@@ -650,29 +651,88 @@
       });
     }
 
+    // Each tile is a different section cut from the actual cached ship art.
+    function shipParts() {
+      if (ship.parts) { return ship.parts; }
+      var c = ship.canvas, w = c.width, h = c.height;
+      var parts = [
+        [[.10,.11],[.69,.07],[.70,.32],[.35,.34],[.15,.38]],
+        [[.15,.62],[.35,.66],[.70,.68],[.69,.93],[.10,.89]],
+        [[.48,.35],[.70,.32],[.78,.43],[.79,.56],[.70,.68],[.48,.63]],
+        [[.70,.32],[1,0],[1,1],[.70,.68],[.79,.56],[.78,.43]],
+        [[.15,.38],[.35,.34],[.70,.32],[.48,.35],[.48,.63],[.70,.68],[.35,.66],[.15,.62]],
+        [[0,0],[.15,.38],[.15,.62],[0,1]]
+      ];
+      ship.parts = parts.map(function(poly, index) {
+        var a=document.createElement('canvas');a.width=w;a.height=h;
+        var g=a.getContext('2d'), x=0,y=0;
+        g.beginPath();poly.forEach(function(pt,i){x+=pt[0];y+=pt[1];if(i){g.lineTo(pt[0]*w,pt[1]*h);}else{g.moveTo(pt[0]*w,pt[1]*h);}});g.closePath();
+        g.save();g.clip();g.drawImage(c,0,0);g.restore();
+        g.globalCompositeOperation='source-atop';g.strokeStyle='#1a0e08';g.lineWidth=6*SHIP_SS;g.stroke();
+        if(index===5) {
+          g.globalCompositeOperation='source-over';
+          var u=ship.L*SHIP_SS;
+          g.fillStyle='#e8fbff';
+          g.beginPath();g.arc(w/2-.905*u,h/2+.110*u,.044*u,0,TAU);g.fill();
+          g.beginPath();g.arc(w/2-.905*u,h/2-.110*u,.044*u,0,TAU);g.fill();
+        }
+        return {image:a,x:(x/poly.length-.5)*ship.uw*ship.L,y:(y/poly.length-.5)*ship.uh*ship.L};
+      });
+      return ship.parts;
+    }
+
     function spawnDeath(s) {
-      var x = xOf(s.angle, s.r), y = yOf(s.angle, s.r);
-      var i;
-      for (i = 0; i < 20; i++) {
-        var ang = Math.random() * TAU, spd = 50 + Math.random() * 250;
-        sparks.push({
-          x: x, y: y,
-          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-          life: 1, size: 1.2 + Math.random() * 2.0
-        });
+      var L = PX * .151 * SHIP_SCALE;
+      if (!ship || Math.abs(ship.L-L)>.02) { buildShip(L); }
+      var x=xOf(s.angle,s.r),y=yOf(s.angle,s.r), angle=lastJetAngle;
+      var c=Math.cos(angle), sn=Math.sin(angle), directions=[[-.20,-1.0],[-.28,1.03],[.54,-.66],[1.22,.22],[-.70,.55],[-1.18,-.23]];
+      return {x:x,y:y,angle:angle,age:0,size:1.98*L+3,w:ship.uw*L,h:ship.uh*L,
+        parts:shipParts().map(function(tile,i) {
+          var v=directions[i], rate=L*4.7;
+          return {image:tile.image,x:tile.x,y:tile.y,vx:(c*v[0]-sn*v[1])*rate,vy:(sn*v[0]+c*v[1])*rate,spin:[-8,9,6,-5,7,-11][i]};
+        })};
+    }
+
+    function drawDeath(d) {
+      var t=d.age-HIT_STOP;
+      if (t<0 || t>=.60) {return;}
+      var p, i, c=Math.cos(d.angle), sn=Math.sin(d.angle);
+      var drag=(1-Math.exp(-3.6*t))/3.6;
+      for(i=0;i<d.parts.length;i++) {
+        p=d.parts[i];ctx.save();
+        ctx.translate(d.x+c*p.x-sn*p.y+p.vx*drag,d.y+sn*p.x+c*p.y+p.vy*drag);
+        ctx.rotate(d.angle+p.spin*t);ctx.globalAlpha=Math.pow(1-t/.60,.58);
+        ctx.drawImage(p.image,-d.w/2-p.x,-d.h/2-p.y,d.w,d.h);ctx.restore();
       }
-      waves.push({ x: x, y: y, r: 6, to: PX * 0.55, life: 1, color: 'rgba(255,255,255,0.9)', width: 2.2 });
-      waves.push({ x: x, y: y, r: 2, to: PX * 0.24, life: 1, color: 'rgba(220,245,255,0.9)', width: 1.6 });
+      // A pair of embers per part. Drag and a pull toward the planet.
+      for(i=0;i<12;i++) {
+        p=d.parts[i%6];var e=t-i*.007;
+        if(e<0)continue;
+        var d2=(1-Math.exp(-6*e))/6, pull=e*e*.38;
+        ctx.globalAlpha=.9*Math.max(0,1-e/.46);
+        ctx.fillStyle=i%3===0?'#ffe1a0':(i%3===1?'#ff9b42':'#ef5b28');
+        var ex=d.x+c*p.x-sn*p.y+p.vx*d2*(.39+.064*i)+(CX-d.x)*pull;
+        var ey=d.y+sn*p.x+c*p.y+p.vy*d2*(.39+.064*i)+(CY-d.y)*pull;
+        ctx.fillRect(ex,ey, i%3===0?2.5:1.7, i%3===0?2.5:1.7);
+      }
+      if(t<.25) {
+        var k=t/.25, r=d.size*(.12+1.38*easeOut(k));
+        ctx.strokeStyle='#ffb76d';ctx.globalAlpha=.9*(1-k);ctx.lineWidth=3.3*(1-k)+.6;
+        ctx.beginPath();ctx.arc(d.x,d.y,r,0,TAU);ctx.stroke();
+      }
+      if(t<.08) {
+        var q=1-t/.08, r2=d.size*(.25+.08*(1-q));
+        ctx.globalAlpha=q;ctx.drawImage(burstImage(),d.x-r2,d.y-r2,r2*2,r2*2);
+        ctx.globalAlpha=q;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(d.x,d.y,Math.max(.4,d.size*.07*q),0,TAU);ctx.fill();
+      }
+      ctx.globalAlpha=1;
     }
 
     function syncEffects() {
       var s = sim.state();
       if (!s.running && !seenDead) {
         seenDead = true;
-        flash = 1;
-        shake = 1;
-        spawnDeath(s);
-        burst = { x: xOf(s.angle, s.r), y: yOf(s.angle, s.r), life: 1 };
+        death = spawnDeath(s);
       }
       if (s.running) { seenDead = false; }
       if (s.grazeFx && s.grazeFx !== seenGraze) {
@@ -716,12 +776,6 @@
       if (st2.flipping && !wasFlipping) { chroma = 1; }
       wasFlipping = st2.flipping;
       if (chroma > 0) { chroma = Math.max(0, chroma - dt * 1.7); }
-      if (burst) {
-        burst.life -= dt * 1.9;
-        if (burst.life <= 0) { burst = null; }
-      }
-      if (shake > 0) { shake = Math.max(0, shake - dt * 3.4); }
-      if (flash > 0) { flash = Math.max(0, flash - dt * 4.2); }
       if (hullFlash > 0) { hullFlash = Math.max(0, hullFlash - dt * 3.4); }
     }
 
@@ -1339,7 +1393,8 @@
 
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(head + bank);
+      lastJetAngle = head + bank;
+      ctx.rotate(lastJetAngle);
       ctx.scale(L, L);
 
       var i, ny, flick, len;
@@ -1436,8 +1491,9 @@
       ctx.fillRect(0, 0, W, H);
 
       ctx.save();
-      if (shake > 0) {
-        ctx.translate((Math.random() - 0.5) * shake * 12, (Math.random() - 0.5) * shake * 12);
+      if (death && death.age >= HIT_STOP && death.age < HIT_STOP + .20) {
+        var shakeT=death.age-HIT_STOP, amp=6*Math.pow(1-shakeT/.20,2);
+        ctx.translate(Math.cos(shakeT*150)*amp,Math.sin(shakeT*131)*amp*.66);
       }
 
       drawPlanet(s);
@@ -1454,16 +1510,6 @@
 
       // energy cells
       for (i = 0; i < s.orbs.length; i++) { drawCell(s.orbs[i], s); }
-
-      // death: the one moment the frame is allowed to be loud
-      if (burst) {
-        var bl = clamp(burst.life, 0, 1);
-        var size = PX * (1.5 + 2.6 * (1 - bl));
-        var img = burstImage();
-        ctx.globalAlpha = Math.pow(bl, 1.35);
-        ctx.drawImage(img, burst.x - size / 2, burst.y - size / 2, size, size);
-        ctx.globalAlpha = 1;
-      }
 
       // shockwaves and pickup pulses
       for (i = 0; i < waves.length; i++) {
@@ -1548,6 +1594,10 @@
       }
 
       if (s.running) { drawShip(s, angle, rad); }
+      else if (death && death.age < HIT_STOP) {
+        ctx.save();ctx.translate(death.x,death.y);ctx.rotate(death.angle);
+        ctx.globalAlpha=1;ctx.drawImage(ship.canvas,-death.w/2,-death.h/2,death.w,death.h);ctx.restore();
+      } else if (death) { drawDeath(death); }
 
       // sparks
       for (i = 0; i < sparks.length; i++) {
@@ -1573,8 +1623,6 @@
 
       drawHud(s);
 
-      // no full-screen flash: it lifted the whole field to grey and the burst
-      // is the loud moment. The shake carries the hit.
     }
 
     function drawHud(s) {
@@ -1643,7 +1691,7 @@
         ctx.globalAlpha = 1;
       } else {
         // the burst gets the frame to itself first; the overlay lands after it
-        if (performance.now() - deadAtWall < 420) { return; }
+        if (death && death.age < RETRY_AFTER) { return; }
         ctx.fillStyle = 'rgba(3,5,10,0.55)';
         ctx.fillRect(0, 0, W, H);
 
@@ -1669,8 +1717,9 @@
     function doFlip() {
       var s = sim.state();
       if (!s.running) {
-        if (performance.now() - deadAtWall < CFG.RESTART_LOCK * 1000) { return; }
+        if (death && death.age < RETRY_AFTER) { return; }
         deadAtWall = 0;
+        death = null; seenDead = false;
       }
       sim.flip();
     }
@@ -1688,6 +1737,11 @@
       last = now;
       if (!isFinite(dt) || dt < 0) { dt = 0; }
       if (dt > CFG.MAX_FRAME) { dt = CFG.MAX_FRAME; }
+      if (death && sim.state().running) { death=null; seenDead=false; }
+      var frozen = death && death.age < HIT_STOP ? Math.min(dt,HIT_STOP-death.age) : 0;
+      if (death) { death.age += dt; }
+      dt -= frozen;
+      if (death && death.age < HIT_STOP && frozen > 0) { requestAnimationFrame(frame); return; }
       clock += dt;
       acc += dt;
 
@@ -1696,6 +1750,7 @@
         sim.step(CFG.STEP);
         acc -= CFG.STEP;
         syncEffects();
+        if (death && death.age === 0) { clock-=dt; acc=0; dt=0; break; }
       }
       tickFx(dt);
 
@@ -1707,7 +1762,7 @@
       }
       if (s2 !== lastState) { lastState = s2; trail.length = 0; sparks.length = 0; waves.length = 0; pops.length = 0; streaks.length = 0; }
 
-      render(acc / CFG.STEP);
+      render(death && death.age < HIT_STOP ? 1 : acc / CFG.STEP);
       requestAnimationFrame(frame);
     }
 
@@ -1753,6 +1808,9 @@
 
     buildStars();
     resize();
+    buildShip(PX * .151 * SHIP_SCALE);
+    shipParts();
+    burstImage();
     if (window.ResizeObserver) {
       new ResizeObserver(resize).observe(canvas);
     }
