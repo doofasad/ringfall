@@ -363,7 +363,7 @@
     var ctx = canvas.getContext('2d', { alpha: false });
     var sim = createSim({ seed: (Date.now() % 2147483647) || 7, best: readBest() });
 
-    var W = 0, H = 0, DPR = 1, PX = 1, CX = 0, CY = 0, ARENA = 1, BAND = 0, BANDED = false;
+    var W = 0, H = 0, DPR = 1, PX = 1, CX = 0, CY = 0, ARENA = 1, BAND = 0, SIDEB = 0, HUDMODE = 'centre';
     var bgGrad = null, vigGrad = null, planetGrad = null, atmoGrad = null, planetKey = -1;
 
     var trail = [];
@@ -414,7 +414,8 @@
       CY = H / 2;
       ARENA = PX * CFG.R_OUT;
       BAND = Math.max(0, CY - ARENA);
-      BANDED = BAND >= 62;
+      SIDEB = Math.max(0, (W - 2 * ARENA) / 2);
+      HUDMODE = BAND >= 62 ? 'band' : (SIDEB >= 74 ? 'side' : 'centre');
 
       bgGrad = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.72);
       bgGrad.addColorStop(0, '#0c1220');
@@ -1216,9 +1217,12 @@
     }
 
     function drawHud(s) {
-      var scoreY, scoreSize, bestY, bestSize, multY, multSize, barY, barW;
+      var scoreY, scoreX, scoreSize, bestY, bestX, bestSize, multY, multX, multSize, barY, barX, barW;
+      scoreX = CX;
+      bestX = CX;
+      multX = CX;
 
-      if (BANDED) {
+      if (HUDMODE === 'band') {
         scoreY = BAND * 0.62;
         scoreSize = clamp(BAND * 0.225, 24, 64);
         bestY = BAND * 0.27;
@@ -1227,6 +1231,17 @@
         multSize = clamp(BAND * 0.10, 13, 28);
         barY = H - BAND * 0.34 + multSize * 1.05;
         barW = Math.min(W * 0.46, 240);
+      } else if (HUDMODE === 'side') {
+        scoreX = (CX - ARENA) / 2;
+        scoreSize = clamp(SIDEB * 0.34, 20, 68);
+        scoreY = CY - scoreSize * 0.10;
+        bestY = CY + scoreSize * 0.72;
+        bestSize = clamp(SIDEB * 0.085, 9, 14);
+        multX = (W + CX + ARENA) / 2;
+        multSize = clamp(SIDEB * 0.20, 13, 30);
+        multY = CY;
+        barY = CY + multSize * 0.95;
+        barW = Math.min(SIDEB * 0.74, 180);
       } else {
         bestY = CY - PX * 0.30;
         bestSize = PX * 0.038;
@@ -1244,24 +1259,24 @@
       if (s.running) {
         ctx.fillStyle = 'rgba(190,220,245,0.32)';
         ctx.font = font(bestSize, 600);
-        spaced('BEST ' + s.best, CX, bestY, bestSize * 0.14);
+        spaced('BEST ' + s.best, bestX, bestY, bestSize * 0.14);
 
         ctx.fillStyle = '#ffffff';
         ctx.font = font(scoreSize, 700);
-        ctx.fillText(String(Math.floor(s.score)), CX, scoreY);
+        ctx.fillText(String(Math.floor(s.score)), scoreX, scoreY);
 
         if (s.mult > 1.02) {
           var mt = multT(s.mult);
           ctx.fillStyle = multColor(s.mult);
           ctx.font = font(multSize * (1 + 0.20 * mt), 700);
-          ctx.fillText('x' + (Math.round(s.mult * 10) / 10), CX, multY);
+          ctx.fillText('x' + (Math.round(s.mult * 10) / 10), multX, multY);
 
           ctx.globalAlpha = 0.14;
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(CX - barW / 2, barY, barW, 2.5);
+          ctx.fillRect(multX - barW / 2, barY, barW, 2.5);
           ctx.globalAlpha = 0.9;
           ctx.fillStyle = multColor(s.mult);
-          ctx.fillRect(CX - barW / 2, barY, barW * mt, 2.5);
+          ctx.fillRect(multX - barW / 2, barY, barW * mt, 2.5);
           ctx.globalAlpha = 1;
         }
       } else {
