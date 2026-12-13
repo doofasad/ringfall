@@ -381,8 +381,8 @@
       gold: '#ffc46b',
       goldHot: '#fff0cf',
       ice: '#9fe8ff',
-      rock: '#5d6a7a',
-      rockDark: '#48525f',
+      rock: '#6b4a38',
+      rockDark: '#3a2b26',
       hull: '#eef5ff',
       dim: 'rgba(255,255,255,0.34)'
     };
@@ -409,7 +409,7 @@
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
       var short = Math.min(W, H);
-      PX = short / 2 - Math.max(10, short * 0.028);
+      PX = (short / 2 - Math.max(10, short * 0.028)) * 0.88;
       CX = W / 2;
       CY = H / 2;
       ARENA = PX * CFG.R_OUT;
@@ -718,14 +718,14 @@
       }
       ctx.closePath();
       ctx.fill();
-      ctx.globalAlpha = 0.52 * fade;
-      ctx.strokeStyle = 'rgba(176,214,246,0.9)';
+      ctx.globalAlpha = 0.34 * fade;
+      ctx.strokeStyle = 'rgba(196,150,120,0.9)';
       ctx.lineWidth = 1;
       ctx.stroke();
 
       // lit facet on the planet side
-      ctx.globalAlpha = 0.22 * fade;
-      ctx.fillStyle = '#8fa2b4';
+      ctx.globalAlpha = 0.34 * fade;
+      ctx.fillStyle = '#a8795c';
       ctx.beginPath();
       var firstFacet = true;
       for (i = 0; i < v.pts.length; i++) {
@@ -741,8 +741,8 @@
       ctx.fill();
 
       // craters
-      ctx.globalAlpha = 0.60 * fade;
-      ctx.fillStyle = '#1b2230';
+      ctx.globalAlpha = 0.55 * fade;
+      ctx.fillStyle = '#1a1310';
       for (i = 0; i < v.craters.length; i++) {
         var cr2 = v.craters[i];
         R = cr2.r * rPx;
@@ -753,6 +753,23 @@
         ctx.arc(x, y, Math.max(0.9, cr2.s * Math.min(rPx, tPx)), 0, TAU);
         ctx.fill();
       }
+
+      // hot leading face, the side the ship runs into
+      ctx.globalAlpha = 0.85 * fade;
+      ctx.strokeStyle = '#ff8f4a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      var led = false;
+      for (i = 0; i < v.pts.length; i++) {
+        p = v.pts[i];
+        R = p.c * rPx;
+        T = p.s * tPx;
+        if (T < tPx * 0.10) { continue; }
+        x = cx + ca * (R * cr - T * srn) - sa * (R * srn + T * cr);
+        y = cy + sa * (R * cr - T * srn) + ca * (R * srn + T * cr);
+        if (!led) { ctx.moveTo(x, y); led = true; } else { ctx.lineTo(x, y); }
+      }
+      if (led) { ctx.stroke(); }
 
       // sunward rim highlight on the inner edge
       ctx.globalAlpha = 0.62 * fade;
@@ -826,32 +843,32 @@
     // scaled down when drawn, so the silhouette is antialiased instead of ragged.
     var ship = null;
     var plumeLen = 0.60;
-    var SHIP_UW = 2.12, SHIP_UH = 1.52, SHIP_SS = 6;
+    var SHIP_UW = 2.12, SHIP_UH = 1.32, SHIP_SS = 6;
 
     function hullPath(g) {
       g.beginPath();
       g.moveTo(1.00, 0);
-      g.lineTo(0.56, 0.105);
-      g.lineTo(0.30, 0.150);
-      g.lineTo(0.02, 0.345);
-      g.lineTo(-0.34, 0.66);
-      g.lineTo(-0.57, 0.62);
-      g.lineTo(-0.40, 0.235);
-      g.lineTo(-0.78, 0.215);
-      g.lineTo(-1.00, 0.165);
-      g.lineTo(-1.00, 0.050);
-      g.lineTo(-0.74, 0.058);
+      g.lineTo(0.56, 0.089);
+      g.lineTo(0.30, 0.128);
+      g.lineTo(0.02, 0.293);
+      g.lineTo(-0.34, 0.561);
+      g.lineTo(-0.57, 0.527);
+      g.lineTo(-0.40, 0.200);
+      g.lineTo(-0.78, 0.183);
+      g.lineTo(-1.00, 0.140);
+      g.lineTo(-1.00, 0.043);
+      g.lineTo(-0.74, 0.049);
       g.lineTo(-0.62, 0.00);
-      g.lineTo(-0.74, -0.058);
-      g.lineTo(-1.00, -0.050);
-      g.lineTo(-1.00, -0.165);
-      g.lineTo(-0.78, -0.215);
-      g.lineTo(-0.40, -0.235);
-      g.lineTo(-0.57, -0.62);
-      g.lineTo(-0.34, -0.66);
-      g.lineTo(0.02, -0.33);
-      g.lineTo(0.30, -0.150);
-      g.lineTo(0.56, -0.105);
+      g.lineTo(-0.74, -0.049);
+      g.lineTo(-1.00, -0.043);
+      g.lineTo(-1.00, -0.140);
+      g.lineTo(-0.78, -0.183);
+      g.lineTo(-0.40, -0.200);
+      g.lineTo(-0.57, -0.527);
+      g.lineTo(-0.34, -0.561);
+      g.lineTo(0.02, -0.293);
+      g.lineTo(0.30, -0.128);
+      g.lineTo(0.56, -0.089);
       g.closePath();
     }
 
@@ -886,10 +903,10 @@
       g.globalAlpha = 0.32;
       g.fillStyle = '#1b2534';
       g.beginPath();
-      g.moveTo(0.06, -0.34);
-      g.lineTo(-0.55, -0.64);
-      g.lineTo(-0.55, -0.18);
-      g.lineTo(0.06, -0.08);
+      g.moveTo(0.06, -0.29);
+      g.lineTo(-0.55, -0.54);
+      g.lineTo(-0.55, -0.15);
+      g.lineTo(0.06, -0.07);
       g.closePath();
       g.fill();
 
@@ -902,8 +919,8 @@
         [0.30, -0.10, -0.52, -0.10],
         [0.03, 0.30, -0.36, 0.24],
         [0.03, -0.30, -0.36, -0.24],
-        [-0.34, 0.20, -0.34, 0.60],
-        [-0.34, -0.20, -0.34, -0.60],
+        [-0.34, 0.17, -0.34, 0.51],
+        [-0.34, -0.17, -0.34, -0.51],
         [-0.66, 0.06, -0.66, 0.20],
         [-0.66, -0.06, -0.66, -0.20]
       ];
@@ -991,7 +1008,7 @@
     }
 
     function drawShip(s, angle, rad) {
-      var L = PX * 0.070;
+      var L = PX * 0.151;
       if (!ship || Math.abs(ship.L - L) > 0.02) { buildShip(L); }
 
       var x = xOf(angle, rad), y = yOf(angle, rad);
@@ -1064,12 +1081,12 @@
       ctx.globalAlpha = 0.30 + 0.70 * blink;
       ctx.fillStyle = '#ff9a55';
       ctx.beginPath();
-      ctx.arc(-0.46, 0.635, 0.055, 0, TAU);
+      ctx.arc(-0.46, 0.540, 0.048, 0, TAU);
       ctx.fill();
       ctx.globalAlpha = 0.30 + 0.70 * (1 - blink);
       ctx.fillStyle = '#8fe9ff';
       ctx.beginPath();
-      ctx.arc(-0.46, -0.635, 0.055, 0, TAU);
+      ctx.arc(-0.46, -0.540, 0.048, 0, TAU);
       ctx.fill();
 
       if (hullFlash > 0) {
@@ -1224,7 +1241,7 @@
 
       if (HUDMODE === 'band') {
         scoreY = BAND * 0.62;
-        scoreSize = clamp(BAND * 0.225, 24, 64);
+        scoreSize = clamp(BAND * 0.185, 20, 52);
         bestY = BAND * 0.27;
         bestSize = clamp(BAND * 0.055, 10, 15);
         multY = H - BAND * 0.34;
@@ -1262,8 +1279,8 @@
         ctx.font = font(bestSize, 600);
         spaced('BEST ' + s.best, bestX, bestY, bestSize * 0.14);
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = font(scoreSize, 700);
+        ctx.fillStyle = 'rgba(214,228,242,0.62)';
+        ctx.font = font(scoreSize, 500);
         ctx.fillText(String(Math.floor(s.score)), scoreX, scoreY);
 
         if (s.mult > 1.02) {
