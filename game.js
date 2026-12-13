@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.15';
+  var apiVersion = '2026-12-13.16';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -459,10 +459,10 @@
     // bodies with a lit facet; the dark outline is what separates them from the
     // field at 52px.
     var ROCK_SKINS = [
-      { crust: '#3e1a11', body: '#c2381f', hot: '#ff6b2c', edge: '#ffb067' },
-      { crust: '#4a2014', body: '#ff6b2c', hot: '#ff6b2c', edge: '#ffb067' },
-      { crust: '#35150e', body: '#c2381f', hot: '#ff8a4c', edge: '#ffb067' },
-      { crust: '#2a1410', body: '#8a2a15', hot: '#ff6b2c', edge: '#ffb067' }
+      { crust: '#6b3320', body: '#c2381f', hot: '#ff6b2c', edge: '#ffb067' },
+      { crust: '#7a3a22', body: '#ff6b2c', hot: '#ff6b2c', edge: '#ffb067' },
+      { crust: '#5c2b1a', body: '#c2381f', hot: '#ff8a4c', edge: '#ffb067' },
+      { crust: '#4a2216', body: '#8a2a15', hot: '#ff6b2c', edge: '#ffb067' }
     ];
 
     function mixRGB(a, b, t) {
@@ -570,12 +570,15 @@
       }
       // visual scale only. Never below 1: the drawn stone is never smaller than
       // the hit box it kills with, so a near miss always looks like one.
-      var vs = 1.06 + rnd() * 0.54;
+      var vs = 1.16 + rnd() * 0.62;
+      // alternating long and short radii give real spikes with deep notches
+      // between them, which is what survives at 390px
       for (i = 0; i < n; i++) {
-        var phi = (i / n) * TAU + (rnd() - 0.5) * 0.42;
-        var j = 0.38 + rnd() * 0.62;
+        var phi = (i / n) * TAU + (rnd() - 0.5) * 0.22;
+        var spike = (i % 2 === 0);
+        var j = spike ? (0.86 + rnd() * 0.20) : (0.26 + rnd() * 0.16);
         // the half facing the ship grows points, so the silhouette comes at you
-        var lead = Math.sin(phi) < 0 ? 1.0 + 0.30 * (-Math.sin(phi)) : 1.0;
+        var lead = Math.sin(phi) < 0 ? 1.0 + 0.26 * (-Math.sin(phi)) : 1.0;
         pts.push({ c: Math.cos(phi) * j * lead, s: Math.sin(phi) * j * lead });
       }
       var cracks = [], cn = 2 + Math.floor(rnd() * 2);
@@ -811,14 +814,14 @@
       ctx.stroke();
 
       // warm bloom: hot means danger, and at 390px the bloom is what says so
-      var bloom = ctx.createRadialGradient(cx, cy, rPx * 0.3, cx, cy, Math.max(rPx, tPx) * 2.3);
-      bloom.addColorStop(0, 'rgba(255,107,44,' + (0.30 * fade * (0.7 + 0.3 * pulse)) + ')');
-      bloom.addColorStop(0.55, 'rgba(255,107,44,' + (0.10 * fade) + ')');
+      var bloom = ctx.createRadialGradient(cx, cy, rPx * 0.5, cx, cy, Math.max(rPx, tPx) * 1.55);
+      bloom.addColorStop(0, 'rgba(255,107,44,' + (0.13 * fade * (0.7 + 0.3 * pulse)) + ')');
+      bloom.addColorStop(0.6, 'rgba(255,107,44,' + (0.04 * fade) + ')');
       bloom.addColorStop(1, 'rgba(255,107,44,0)');
       ctx.globalAlpha = 1;
       ctx.fillStyle = bloom;
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(rPx, tPx) * 2.3, 0, TAU);
+      ctx.arc(cx, cy, Math.max(rPx, tPx) * 1.55, 0, TAU);
       ctx.fill();
 
       // crust
@@ -984,8 +987,8 @@
 
       // solar panels
       for (side = -1; side <= 1; side += 2) {
-        quad = [P(0.36 * u, side * 0.66 * u), P(0.36 * u, side * 1.10 * u),
-                P(-0.36 * u, side * 1.10 * u), P(-0.36 * u, side * 0.66 * u)];
+        quad = [P(0.44 * u, side * 0.60 * u), P(0.44 * u, side * 1.24 * u),
+                P(-0.44 * u, side * 1.24 * u), P(-0.44 * u, side * 0.60 * u)];
         ctx.beginPath();
         ctx.moveTo(quad[0][0], quad[0][1]);
         for (i = 1; i < 4; i++) { ctx.lineTo(quad[i][0], quad[i][1]); }
@@ -999,7 +1002,7 @@
         ctx.strokeStyle = '#2e6a9e';
         ctx.lineWidth = 0.9;
         ctx.beginPath();
-        var m2 = P(0.36 * u, side * 0.88 * u), m3 = P(-0.36 * u, side * 0.88 * u);
+        var m2 = P(0.44 * u, side * 0.92 * u), m3 = P(-0.44 * u, side * 0.92 * u);
         ctx.moveTo(m2[0], m2[1]);
         ctx.lineTo(m3[0], m3[1]);
         ctx.stroke();
@@ -1017,6 +1020,19 @@
       ctx.fillStyle = '#8fa6bf';
       ctx.fill();
       ctx.strokeStyle = '#0a1119';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // red rim light just inside the outline: the hull itself says danger,
+      // so the satellite still reads when the beacon is between blinks
+      ctx.beginPath();
+      for (i = 0; i < 6; i++) {
+        ang = (i / 6) * TAU + 0.26;
+        p = P(Math.sin(ang) * 0.44 * u * 0.80, Math.cos(ang) * 0.62 * u * 0.80);
+        if (i === 0) { ctx.moveTo(p[0], p[1]); } else { ctx.lineTo(p[0], p[1]); }
+      }
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(255,59,59,0.72)';
       ctx.lineWidth = 1.3;
       ctx.stroke();
       ctx.globalAlpha = 0.45 * fade;
@@ -1063,19 +1079,19 @@
       var orr = o.ring === 1 ? s.rOut : s.rIn;
       var x = xOf(o.a, orr), y = yOf(o.a, orr);
       var pulse = 1 + 0.14 * Math.sin(clock * 4.2 + o.a * 3);
-      var r = CFG.ORB_R * PX * (o.bait ? 1.50 : 1.15) * pulse;
+      var r = CFG.ORB_R * PX * (o.bait ? 1.34 : 1.02) * pulse;
 
       // the glow is the tell: if it blooms, you can take it
       var glowA = 0.34 + 0.16 * Math.sin(clock * 4.2 + o.a * 3);
-      var halo = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 2.7);
-      halo.addColorStop(0, 'rgba(90,224,255,' + (o.bait ? 0.66 : 0.50) + ')');
-      halo.addColorStop(0.35, 'rgba(90,224,255,' + (o.bait ? 0.32 : 0.22) + ')');
-      halo.addColorStop(0.72, 'rgba(74,222,128,' + glowA * 0.18 + ')');
+      var halo = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 2.0);
+      halo.addColorStop(0, 'rgba(90,224,255,' + (o.bait ? 0.46 : 0.34) + ')');
+      halo.addColorStop(0.35, 'rgba(90,224,255,' + (o.bait ? 0.20 : 0.14) + ')');
+      halo.addColorStop(0.72, 'rgba(74,222,128,' + glowA * 0.12 + ')');
       halo.addColorStop(1, 'rgba(74,222,128,0)');
       ctx.globalAlpha = 1;
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(x, y, r * 2.7, 0, TAU);
+      ctx.arc(x, y, r * 2.0, 0, TAU);
       ctx.fill();
 
       if (o.bait) {
@@ -1087,7 +1103,7 @@
         ctx.lineWidth = 1;
         ctx.setLineDash([3, 4]);
         ctx.beginPath();
-        ctx.arc(0, 0, r * 2.1, 0, TAU);
+        ctx.arc(0, 0, r * 1.7, 0, TAU);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
@@ -1099,7 +1115,7 @@
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#5ae0ff';
       ctx.beginPath();
-      ctx.rect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
+      ctx.rect(-r * 0.62, -r * 0.62, r * 1.24, r * 1.24);
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.strokeStyle = '#4ade80';
@@ -1514,13 +1530,13 @@
       multX = CX;
 
       if (HUDMODE === 'band') {
-        scoreY = BAND * 0.62;
+        scoreY = BAND * 0.60;
         scoreSize = clamp(BAND * 0.135, 18, 36);
-        bestY = BAND * 0.27;
+        bestY = BAND * 0.20;
         bestSize = clamp(BAND * 0.055, 10, 15);
-        multY = H - BAND * 0.34;
-        multSize = clamp(BAND * 0.10, 13, 28);
-        barY = H - BAND * 0.34 + multSize * 1.05;
+        multY = H - BAND * 0.26;
+        multSize = clamp(BAND * 0.11, 13, 30);
+        barY = H - BAND * 0.26 + multSize * 1.05;
         barW = Math.min(W * 0.46, 240);
       } else if (HUDMODE === 'side') {
         scoreX = (CX - ARENA) / 2;
@@ -1557,20 +1573,20 @@
         ctx.font = font(scoreSize, 400);
         ctx.fillText(String(Math.floor(s.score)), scoreX, scoreY);
 
-        if (s.mult > 1.02) {
-          var mt = multT(s.mult);
-          ctx.fillStyle = multColor(s.mult);
-          ctx.font = font(multSize * (1 + 0.20 * mt), 700);
-          ctx.fillText('x' + (Math.round(s.mult * 10) / 10), multX, multY);
+        // the multiplier lives in the bottom band whether or not it is lit, so
+        // the tall-phone layout has weight at both ends
+        var mt = multT(s.mult);
+        ctx.fillStyle = s.mult > 1.02 ? multColor(s.mult) : 'rgba(255,255,255,0.40)';
+        ctx.font = font(multSize * (1 + 0.20 * mt), 700);
+        ctx.fillText('x' + (Math.round(s.mult * 10) / 10), multX, multY);
 
-          ctx.globalAlpha = 0.14;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(multX - barW / 2, barY, barW, 2.5);
-          ctx.globalAlpha = 0.9;
-          ctx.fillStyle = multColor(s.mult);
-          ctx.fillRect(multX - barW / 2, barY, barW * mt, 2.5);
-          ctx.globalAlpha = 1;
-        }
+        ctx.globalAlpha = 0.14;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(multX - barW / 2, barY, barW, 2.5);
+        ctx.globalAlpha = s.mult > 1.02 ? 0.9 : 0.22;
+        ctx.fillStyle = s.mult > 1.02 ? multColor(s.mult) : '#ffffff';
+        ctx.fillRect(multX - barW / 2, barY, barW * mt, 2.5);
+        ctx.globalAlpha = 1;
       } else {
         ctx.fillStyle = 'rgba(3,5,10,0.55)';
         ctx.fillRect(0, 0, W, H);
