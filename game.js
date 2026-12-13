@@ -381,8 +381,8 @@
       gold: '#ffc46b',
       goldHot: '#fff0cf',
       ice: '#9fe8ff',
-      rock: '#5a6675',
-      rockDark: '#414b5a',
+      rock: '#5d6a7a',
+      rockDark: '#48525f',
       hull: '#eef5ff',
       dim: 'rgba(255,255,255,0.34)'
     };
@@ -717,10 +717,27 @@
       }
       ctx.closePath();
       ctx.fill();
-      ctx.globalAlpha = 0.80 * fade;
-      ctx.strokeStyle = 'rgba(176,214,246,0.85)';
-      ctx.lineWidth = 1.1;
+      ctx.globalAlpha = 0.52 * fade;
+      ctx.strokeStyle = 'rgba(176,214,246,0.9)';
+      ctx.lineWidth = 1;
       ctx.stroke();
+
+      // lit facet on the planet side
+      ctx.globalAlpha = 0.22 * fade;
+      ctx.fillStyle = '#8fa2b4';
+      ctx.beginPath();
+      var firstFacet = true;
+      for (i = 0; i < v.pts.length; i++) {
+        p = v.pts[i];
+        R = p.c * rPx;
+        T = p.s * tPx;
+        if (R < 0) { continue; }
+        x = cx + ca * (R * cr - T * srn) - sa * (R * srn + T * cr);
+        y = cy + sa * (R * cr - T * srn) + ca * (R * srn + T * cr);
+        if (firstFacet) { ctx.moveTo(x, y); firstFacet = false; } else { ctx.lineTo(x, y); }
+      }
+      ctx.closePath();
+      ctx.fill();
 
       // craters
       ctx.globalAlpha = 0.60 * fade;
@@ -759,9 +776,9 @@
       var orr = o.ring === 1 ? s.rOut : s.rIn;
       var x = xOf(o.a, orr), y = yOf(o.a, orr);
       var pulse = 1 + 0.14 * Math.sin(clock * 4.2 + o.a * 3);
-      var r = CFG.ORB_R * PX * (o.bait ? 1.25 : 0.95) * pulse;
+      var r = CFG.ORB_R * PX * (o.bait ? 1.75 : 1.35) * pulse;
 
-      ctx.globalAlpha = o.bait ? 0.22 : 0.12;
+      ctx.globalAlpha = o.bait ? 0.26 : 0.16;
       ctx.fillStyle = COL.ice;
       ctx.beginPath();
       ctx.arc(x, y, r * 2.7, 0, TAU);
@@ -785,8 +802,8 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.PI / 4 + clock * 0.5);
-      ctx.globalAlpha = o.bait ? 0.98 : 0.8;
-      ctx.fillStyle = '#d9f6ff';
+      ctx.globalAlpha = o.bait ? 1 : 0.9;
+      ctx.fillStyle = '#eafdff';
       ctx.beginPath();
       ctx.rect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
       ctx.fill();
@@ -852,10 +869,10 @@
 
       // two-tone hull, lit from the planet side (+y is the planet side)
       var grad = g.createLinearGradient(0, -0.68, 0, 0.68);
-      grad.addColorStop(0, '#41516a');
-      grad.addColorStop(0.34, '#7b8fa7');
-      grad.addColorStop(0.66, '#cddfef');
-      grad.addColorStop(1, '#f6fbff');
+      grad.addColorStop(0, '#65798f');
+      grad.addColorStop(0.34, '#9db1c6');
+      grad.addColorStop(0.66, '#dce9f5');
+      grad.addColorStop(1, '#ffffff');
       hullPath(g);
       g.fillStyle = grad;
       g.fill();
