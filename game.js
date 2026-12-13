@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.12';
+  var apiVersion = '2026-12-13.13';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -459,10 +459,10 @@
     // bodies with a lit facet; the dark outline is what separates them from the
     // field at 52px.
     var ROCK_SKINS = [
-      { crust: '#2a1410', body: '#c2381f', hot: '#ff6b2c', edge: '#ffb067' },
-      { crust: '#241009', body: '#ff6b2c', hot: '#ff6b2c', edge: '#ffb067' },
-      { crust: '#301811', body: '#c2381f', hot: '#ff8a4c', edge: '#ffb067' },
-      { crust: '#1d0e0a', body: '#8a2a15', hot: '#ff6b2c', edge: '#ffb067' }
+      { crust: '#3e1a11', body: '#c2381f', hot: '#ff6b2c', edge: '#ffb067' },
+      { crust: '#4a2014', body: '#ff6b2c', hot: '#ff6b2c', edge: '#ffb067' },
+      { crust: '#35150e', body: '#c2381f', hot: '#ff8a4c', edge: '#ffb067' },
+      { crust: '#2a1410', body: '#8a2a15', hot: '#ff6b2c', edge: '#ffb067' }
     ];
 
     function mixRGB(a, b, t) {
@@ -570,7 +570,7 @@
       }
       // visual scale only. Never below 1: the drawn stone is never smaller than
       // the hit box it kills with, so a near miss always looks like one.
-      var vs = 1.0 + rnd() * 0.36;
+      var vs = 1.06 + rnd() * 0.54;
       for (i = 0; i < n; i++) {
         var phi = (i / n) * TAU + (rnd() - 0.5) * 0.42;
         var j = 0.38 + rnd() * 0.62;
@@ -798,17 +798,28 @@
       var ring = sr * PX;
 
       // short motion trail behind it, so the field reads as movement
-      ctx.globalAlpha = 0.15 * fade * (0.6 + 0.4 * pulse);
+      ctx.globalAlpha = 0.16 * fade * (0.55 + 0.45 * pulse);
       ctx.strokeStyle = skin.hot;
-      ctx.lineWidth = Math.max(1.6, rPx * 1.5);
+      ctx.lineWidth = Math.max(1.4, rPx * 1.1);
       ctx.beginPath();
-      ctx.arc(CX, CY, ring, sh.a + 0.035, sh.a + 0.20);
+      ctx.arc(CX, CY, ring, sh.a + 0.030, sh.a + 0.115);
       ctx.stroke();
       ctx.globalAlpha = 0.07 * fade;
-      ctx.lineWidth = Math.max(1.2, rPx * 1.0);
+      ctx.lineWidth = Math.max(1, rPx * 0.7);
       ctx.beginPath();
-      ctx.arc(CX, CY, ring, sh.a + 0.18, sh.a + 0.34);
+      ctx.arc(CX, CY, ring, sh.a + 0.105, sh.a + 0.185);
       ctx.stroke();
+
+      // warm bloom: hot means danger, and at 390px the bloom is what says so
+      var bloom = ctx.createRadialGradient(cx, cy, rPx * 0.3, cx, cy, Math.max(rPx, tPx) * 2.3);
+      bloom.addColorStop(0, 'rgba(255,107,44,' + (0.30 * fade * (0.7 + 0.3 * pulse)) + ')');
+      bloom.addColorStop(0.55, 'rgba(255,107,44,' + (0.10 * fade) + ')');
+      bloom.addColorStop(1, 'rgba(255,107,44,0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = bloom;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(rPx, tPx) * 2.3, 0, TAU);
+      ctx.fill();
 
       // crust
       ctx.globalAlpha = 0.98 * fade;
@@ -861,9 +872,9 @@
       for (i = 0; i < v.cracks.length; i++) {
         var crk = v.cracks[i], lit = (0.45 + 0.55 * pulse) * crk.hot;
         for (k = 0; k < 2; k++) {
-          ctx.globalAlpha = (k === 0 ? 0.22 : 0.95) * lit * fade;
+          ctx.globalAlpha = (k === 0 ? 0.30 : 0.95) * lit * fade;
           ctx.strokeStyle = k === 0 ? skin.hot : skin.edge;
-          ctx.lineWidth = k === 0 ? Math.max(2.2, rPx * 0.34) : Math.max(0.9, rPx * 0.10);
+          ctx.lineWidth = k === 0 ? Math.max(3.0, rPx * 0.55) : Math.max(1.4, rPx * 0.16);
           ctx.beginPath();
           for (var q = 0; q < crk.pts.length; q++) {
             p = crk.pts[q];
@@ -878,9 +889,9 @@
       }
 
       // hot leading face, the side the ship runs into
-      ctx.globalAlpha = (0.55 + 0.45 * pulse) * fade;
+      ctx.globalAlpha = (0.6 + 0.4 * pulse) * fade;
       ctx.strokeStyle = skin.edge;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
       var led = false;
       for (i = 0; i < v.pts.length; i++) {
@@ -921,6 +932,130 @@
         ctx.arc(CX + Math.cos(ea) * er, CY + Math.sin(ea) * er, 1.3, 0, TAU);
         ctx.fill();
       }
+      ctx.globalAlpha = 1;
+    }
+
+    // One in three shards is a satellite. Visual only: same hit box, same gaps,
+    // same audit. The family is picked from the shard's own angle, so the sim
+    // RNG stream is untouched.
+    function isSat(sh) {
+      var h = Math.abs(Math.sin(sh.a * 12.9898 + sh.ring * 78.233) * 43758.5453) % 1;
+      return h < 0.34;
+    }
+
+    function drawShard(sh, s) {
+      if (isSat(sh)) { drawSat(sh, s); } else { drawRock(sh, s); }
+    }
+
+    // Angular metal hull, two panels on booms, a dish, a slow drift and a red
+    // beacon blinking out of phase. Cool body is fine: the beacon is the cue.
+    function drawSat(sh, s) {
+      var sr = sh.ring === 1 ? s.rOut : s.rIn;
+      var edge = sh.a - s.angle;
+      var fade = clamp(Math.min(edge + CFG.DESPAWN + 0.1, CFG.LOOKAHEAD - edge + 0.4), 0, 1);
+      if (fade <= 0) { return; }
+      var v = rockOf(sh);
+      var ca = Math.cos(sh.a), sa = Math.sin(sh.a);
+      var bob = Math.sin(clock * 0.8 + v.phase) * 1.6;
+      var ringPx = sr * PX + bob;
+      var cx = CX + ca * ringPx, cy = CY + sa * ringPx;
+      var u = Math.max(5.5, sh.h * PX * 1.55);
+      var rot = v.phase + clock * 0.20;
+      var cr = Math.cos(rot), srn = Math.sin(rot);
+      var i, RR, TT, side, quad, p, ang;
+
+      function P(rr, tt) {
+        RR = rr * cr - tt * srn;
+        TT = rr * srn + tt * cr;
+        return [cx + ca * RR - sa * TT, cy + sa * RR + ca * TT];
+      }
+
+      ctx.globalAlpha = fade;
+
+      // booms
+      ctx.strokeStyle = '#5a6e85';
+      ctx.lineWidth = Math.max(1, u * 0.10);
+      ctx.beginPath();
+      var q1 = P(0, 0.34 * u), q2 = P(0, 1.06 * u);
+      ctx.moveTo(q1[0], q1[1]); ctx.lineTo(q2[0], q2[1]);
+      var q3 = P(0, -0.34 * u), q4 = P(0, -1.06 * u);
+      ctx.moveTo(q3[0], q3[1]); ctx.lineTo(q4[0], q4[1]);
+      ctx.stroke();
+
+      // solar panels
+      for (side = -1; side <= 1; side += 2) {
+        quad = [P(0.36 * u, side * 0.66 * u), P(0.36 * u, side * 1.10 * u),
+                P(-0.36 * u, side * 1.10 * u), P(-0.36 * u, side * 0.66 * u)];
+        ctx.beginPath();
+        ctx.moveTo(quad[0][0], quad[0][1]);
+        for (i = 1; i < 4; i++) { ctx.lineTo(quad[i][0], quad[i][1]); }
+        ctx.closePath();
+        ctx.fillStyle = '#16324f';
+        ctx.fill();
+        ctx.strokeStyle = '#0a1119';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.globalAlpha = 0.75 * fade;
+        ctx.strokeStyle = '#2e6a9e';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        var m2 = P(0.36 * u, side * 0.88 * u), m3 = P(-0.36 * u, side * 0.88 * u);
+        ctx.moveTo(m2[0], m2[1]);
+        ctx.lineTo(m3[0], m3[1]);
+        ctx.stroke();
+        ctx.globalAlpha = fade;
+      }
+
+      // hull: angular metal, six sides, cool grey-blue
+      ctx.beginPath();
+      for (i = 0; i < 6; i++) {
+        ang = (i / 6) * TAU + 0.26;
+        p = P(Math.sin(ang) * 0.44 * u, Math.cos(ang) * 0.62 * u);
+        if (i === 0) { ctx.moveTo(p[0], p[1]); } else { ctx.lineTo(p[0], p[1]); }
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#8fa6bf';
+      ctx.fill();
+      ctx.strokeStyle = '#0a1119';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.globalAlpha = 0.45 * fade;
+      ctx.strokeStyle = '#c8d8ea';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      var h1 = P(-0.18 * u, -0.42 * u), h2 = P(-0.18 * u, 0.42 * u);
+      ctx.moveTo(h1[0], h1[1]); ctx.lineTo(h2[0], h2[1]);
+      ctx.stroke();
+      ctx.globalAlpha = fade;
+
+      // dish on the leading face
+      var d0 = P(-0.30 * u, -0.30 * u), d1 = P(-0.62 * u, -0.52 * u), d2 = P(-0.10 * u, -0.56 * u);
+      ctx.beginPath();
+      ctx.moveTo(d0[0], d0[1]); ctx.lineTo(d1[0], d1[1]); ctx.lineTo(d2[0], d2[1]);
+      ctx.closePath();
+      ctx.fillStyle = '#b8c8d8';
+      ctx.fill();
+      ctx.strokeStyle = '#0a1119';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // red beacon: the one warm thing on it, blinking out of phase
+      var blink = 0.5 + 0.5 * Math.sin(clock * 3.1 + v.phase * 2.7);
+      var b = P(0.26 * u, 0.30 * u);
+      ctx.globalAlpha = (0.25 + 0.75 * blink) * fade;
+      var bg = ctx.createRadialGradient(b[0], b[1], 0, b[0], b[1], Math.max(4, u * 0.85));
+      bg.addColorStop(0, 'rgba(255,45,45,0.55)');
+      bg.addColorStop(0.45, 'rgba(255,45,45,0.18)');
+      bg.addColorStop(1, 'rgba(255,45,45,0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(b[0], b[1], Math.max(4, u * 0.85), 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = (0.55 + 0.45 * blink) * fade;
+      ctx.fillStyle = '#ff3b3b';
+      ctx.beginPath();
+      ctx.arc(b[0], b[1], Math.max(1.1, u * 0.15), 0, TAU);
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
 
@@ -1266,7 +1401,7 @@
       drawLane(s.rOut, s.ring === 1 && s.running, heat);
 
       // asteroids
-      for (i = 0; i < s.shards.length; i++) { drawRock(s.shards[i], s); }
+      for (i = 0; i < s.shards.length; i++) { drawShard(s.shards[i], s); }
 
       // energy cells
       for (i = 0; i < s.orbs.length; i++) { drawCell(s.orbs[i], s); }
