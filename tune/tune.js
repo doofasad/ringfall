@@ -12,6 +12,8 @@
   var canvas = document.getElementById('preview-canvas'), text = document.getElementById('json'), status = document.getElementById('status');
   var portrait = document.getElementById('portrait'), landscape = document.getElementById('landscape');
   var tuning = {settings:load(),width:390,height:844}, renderer = Ringfall.boot(canvas,tuning), raf = 0, isLandscape = false;
+  var doneKey=key+'.done', done=readDone(), active=null;
+  var progress=document.getElementById('progress'), upcoming=document.getElementById('upcoming'), completed=document.getElementById('done');
   var rows = {}, full = false, fullButton = document.getElementById('full');
   function read(raw) { try { return JSON.parse(raw); } catch (err) { return null; } }
   function fromHash() { try {return read(decodeURIComponent(location.hash.slice(1)));} catch (err) {return null;} }
@@ -29,6 +31,50 @@
     if (hash && typeof hash === 'object') { return clean(hash); }
     try {return clean(read(localStorage.getItem(key)));} catch (err) {return clean(null);}
   }
+  function readDone() {
+    try {
+      var saved=read(localStorage.getItem(doneKey));
+      return Array.isArray(saved) ? saved.filter(function(k,i){return fields.some(function(f){return f[0]===k;}) && saved.indexOf(k)===i;}) : [];
+    } catch(err) {return [];}
+  }
+  function saveDone() {try {localStorage.setItem(doneKey,JSON.stringify(done));} catch(err) {}}
+  function showSize(k) {
+    active=k;
+    if(full){fullButton.click();}
+    upcoming.open=false;
+    updateQueue();
+    var panel=document.querySelector('main');
+    if(sliders.getBoundingClientRect().bottom>innerHeight || panel.getBoundingClientRect().top<0){
+      panel.scrollIntoView({block:'start'});
+    }
+    var target=k ? rows[k][0] : document.getElementById('copy');
+    if(target.getBoundingClientRect().bottom<=innerHeight){target.focus({preventScroll:true});}
+  }
+  function updateQueue() {
+    var remaining=fields.filter(function(f){return !done.includes(f[0]);});
+    var next=remaining.some(function(f){return f[0]===active;}) ? active : (remaining[0] && remaining[0][0]);
+    active=next;
+    progress.textContent=done.length===fields.length ? 'All 9 sizes set. Copy your settings below.' : done.length+' of '+fields.length+' done';
+    fields.forEach(function(f){rows[f[0]][2].hidden=f[0]!==next;});
+    var list=upcoming.querySelector('ul');list.replaceChildren();
+    remaining.filter(function(f){return f[0]!==next;}).forEach(function(f){addRow(list,f,false);});
+    upcoming.hidden=!list.children.length;
+    var finished=completed.querySelector('ul');finished.replaceChildren();
+    done.forEach(function(k){addRow(finished,fields.find(function(f){return f[0]===k;}),true);});
+    completed.hidden=!done.length;
+  }
+  function addRow(list,f,finished) {
+    var item=document.createElement('li'), label=document.createElement('span'), button=document.createElement('button');
+    label.textContent=f[1]+' · '+tuning.settings[f[0]]+' px';
+    label.dataset.valueFor=f[0];label.dataset.label=f[1];
+    button.textContent=finished?'Edit':'Tune';button.type='button';
+    button.setAttribute('aria-label',(finished?'Edit ':'Tune ')+f[1]);
+    button.addEventListener('click',function(){
+      if(finished){done=done.filter(function(k){return k!==f[0];});saveDone();}
+      showSize(f[0]);
+    });
+    item.append(label,button);list.append(item);
+  }
   function draw() {
     if (raf) {return;}
     raf=requestAnimationFrame(function () {raf=0;renderer.draw();});
@@ -43,6 +89,7 @@
     fields.forEach(function(f){var k=f[0], n=tuning.settings[k]; rows[k][0].value=n;rows[k][1].textContent=n+' px';});
     try {localStorage.setItem(key,json);} catch (err) {}
     try {history.replaceState(null,'','#'+encodeURIComponent(json));} catch (err) {}
+    document.querySelectorAll('[data-value-for]').forEach(function(el){el.textContent=el.dataset.label+' · '+tuning.settings[el.dataset.valueFor]+' px';});
     status.textContent='';
     draw();
   }
@@ -54,11 +101,11 @@
     fit(); draw();
   }
   groups.forEach(function(group) {
-    var fset=document.createElement('fieldset'), legend=document.createElement('legend');legend.textContent=group[0];fset.append(legend);sliders.append(fset);
     group.slice(1).forEach(function(f){
+      var fset=document.createElement('fieldset'), legend=document.createElement('legend');legend.textContent=group[0];fset.append(legend);sliders.append(fset);
       var k=f[0], row=document.createElement('div');row.className='row';
       row.innerHTML='<div class="rowtop"><label for="size-'+k+'">'+f[1]+'</label><output for="size-'+k+'"></output></div><div class="shipped" id="shipped-'+k+'">Shipped: '+shipped[k]+' px'+ (k==='rockMin'||k==='rockMax'?' (approx.)':'')+'</div><input id="size-'+k+'" type="range" min="'+f[2]+'" max="'+f[3]+'" step="0.1" aria-describedby="shipped-'+k+'">';
-      rows[k]=[row.querySelector('input'),row.querySelector('output')];
+      rows[k]=[row.querySelector('input'),row.querySelector('output'),fset];
       var slider = rows[k][0], stepper = document.createElement('div');
       stepper.className = 'stepper';
       rows[k][1].after(stepper);
@@ -80,11 +127,14 @@
         if(k==='rockMax'&&tuning.settings.rockMax<tuning.settings.rockMin){tuning.settings.rockMin=tuning.settings.rockMax;}
         refresh();
       });
-      fset.append(row);
+      var mark=document.createElement('button');mark.type='button';mark.className='mark';mark.textContent='Mark done';
+      mark.setAttribute('aria-label','Mark '+f[1].toLowerCase()+' done');
+      mark.addEventListener('click',function(){done.push(k);saveDone();showSize(null);});
+      row.append(mark);fset.append(row);
     });
   });
   portrait.addEventListener('click',function(){setView(false);});landscape.addEventListener('click',function(){setView(true);});
-  document.getElementById('reset').addEventListener('click',function(){tuning.settings=clean(null);refresh();status.textContent='Reset to shipped sizes.';});
+  document.getElementById('reset').addEventListener('click',function(){tuning.settings=clean(null);done=[];saveDone();showSize(null);refresh();status.textContent='Reset to shipped sizes.';});
   document.getElementById('copy').addEventListener('click',async function(){
     try {await navigator.clipboard.writeText(text.value); status.textContent='Copied.';}
     catch(err){text.focus();text.select();status.textContent='Select and copy the JSON above.';}
@@ -94,5 +144,5 @@
   });
   addEventListener('hashchange',function(){tuning.settings=load();refresh();});
   addEventListener('resize',function(){setView(isLandscape);});
-  setView(false);refresh();
+  updateQueue();setView(false);refresh();
 })();
