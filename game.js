@@ -353,7 +353,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.6';
+  var apiVersion = '2026-12-13.7';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -485,13 +485,13 @@
         o = s.orbs[i];
         var orr = o.ring === 1 ? s.rOut : s.rIn;
         var ox = xOf(o.a, orr), oy = yOf(o.a, orr);
-        var orbR = CFG.ORB_R * PX * (o.bait ? 1.15 : 0.78);
+        var orbR = CFG.ORB_R * PX * (o.bait ? 1.15 : 0.85);
         ctx.globalAlpha = o.bait ? 0.18 : 0.10;
         ctx.fillStyle = COL.orb;
         ctx.beginPath();
         ctx.arc(ox, oy, orbR * 2.3, 0, TAU);
         ctx.fill();
-        ctx.globalAlpha = o.bait ? 0.92 : 0.5;
+        ctx.globalAlpha = o.bait ? 0.92 : 0.62;
         ctx.beginPath();
         ctx.arc(ox, oy, orbR, 0, TAU);
         ctx.fill();
@@ -558,10 +558,11 @@
         var q = pops[i];
         ctx.globalAlpha = clamp(q.life, 0, 1);
         ctx.fillStyle = q.bait ? COL.orb : COL.accent;
-        ctx.font = font(PX * 0.045, 600);
+        ctx.font = font(PX * 0.05, 600);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(q.text, xOf(q.a, q.r), yOf(q.a, q.r) - (1 - q.life) * PX * 0.10);
+        var back = 0.16 + (1 - q.life) * 0.10;
+        ctx.fillText(q.text, xOf(q.a - back, q.r), yOf(q.a - back, q.r));
       }
 
       ctx.globalAlpha = 1;
@@ -742,5 +743,5 @@
     };
   }
 
-  return { VERSION: '2026-12-13.6', createSim: createSim, boot: boot, CFG: CFG, omegaAt: omegaAt, reactionAt: reactionAt };
+  return { VERSION: '2026-12-13.7', createSim: createSim, boot: boot, CFG: CFG, omegaAt: omegaAt, reactionAt: reactionAt };
 });
