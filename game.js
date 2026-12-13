@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- renderer
 
-  var apiVersion = '2026-12-13.17';
+  var apiVersion = '2026-12-13.18';
 
   function boot(canvas) {
     var ctx = canvas.getContext('2d', { alpha: false });
@@ -436,6 +436,7 @@
     var pops = [];
     var stars = [];
     var shake = 0, flash = 0, hullFlash = 0;
+    var chroma = 0, wasFlipping = false, burst = null, burstSprite = null;
     var seenGraze = null, seenPickup = null, seenDead = false;
     var clock = 0;
 
@@ -620,6 +621,9 @@
         });
       }
       waves.push({ x: x, y: y, r: 4, to: 24, life: 1, color: 'rgba(255,255,255,0.85)', width: 1.2 });
+      // the gap the rock left behind blooms warm for a quarter of a second
+      waves.push({ x: x, y: y, r: 5, to: 30, life: 1, rate: 4.2, color: 'rgba(255,143,74,0.95)', width: 3.0 });
+      waves.push({ x: x, y: y, r: 3, to: 17, life: 1, rate: 5.0, color: 'rgba(255,176,103,0.85)', width: 1.8 });
       var sx = xOf(s.angle, s.r), sy = yOf(s.angle, s.r);
       streaks.push({ x: sx, y: sy, ang: s.angle + Math.PI / 2, life: 1 });
       hullFlash = 1;
@@ -656,6 +660,7 @@
         flash = 1;
         shake = 1;
         spawnDeath(s);
+        burst = { x: xOf(s.angle, s.r), y: yOf(s.angle, s.r), life: 1 };
       }
       if (s.running) { seenDead = false; }
       if (s.grazeFx && s.grazeFx !== seenGraze) {
@@ -683,7 +688,7 @@
       }
       for (i = waves.length - 1; i >= 0; i--) {
         p = waves[i];
-        p.life -= dt * 1.8;
+        p.life -= dt * (p.rate || 1.8);
         p.r += (p.to - p.r) * Math.min(1, dt * 9);
         if (p.life <= 0) { waves.splice(i, 1); }
       }
@@ -694,6 +699,14 @@
       for (i = pops.length - 1; i >= 0; i--) {
         pops[i].life -= dt * 1.5;
         if (pops[i].life <= 0) { pops.splice(i, 1); }
+      }
+      var st2 = sim.state();
+      if (st2.flipping && !wasFlipping) { chroma = 1; }
+      wasFlipping = st2.flipping;
+      if (chroma > 0) { chroma = Math.max(0, chroma - dt * 1.7); }
+      if (burst) {
+        burst.life -= dt * 1.9;
+        if (burst.life <= 0) { burst = null; }
       }
       if (shake > 0) { shake = Math.max(0, shake - dt * 3.4); }
       if (flash > 0) { flash = Math.max(0, flash - dt * 4.2); }
@@ -718,7 +731,7 @@
 
     function drawPlanet(s) {
       buildPlanet();
-      var R = planetRadius();
+      var R = planetRadius(), k;
       ctx.globalAlpha = 1;
       ctx.fillStyle = atmoGrad;
       ctx.beginPath();
@@ -748,6 +761,18 @@
       ctx.stroke();
       ctx.restore();
 
+      // aurora along the limb: slow, cool, low alpha. It must not compete.
+      var aPhase = clock * 0.22;
+      for (k = 0; k < 2; k++) {
+        ctx.globalAlpha = (k === 0 ? 0.10 : 0.06) * (0.55 + 0.45 * Math.sin(aPhase + k * 2.1));
+        ctx.strokeStyle = k === 0 ? '#5ab4ff' : '#8f7bff';
+        ctx.lineWidth = R * (k === 0 ? 0.10 : 0.16);
+        ctx.beginPath();
+        ctx.arc(CX, CY, R * (1.02 + 0.05 * k), aPhase + k * 1.9, aPhase + k * 1.9 + 2.1);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
       // atmospheric rim
       ctx.globalAlpha = 0.42;
       ctx.strokeStyle = 'rgba(62,143,191,0.45)';
@@ -756,6 +781,26 @@
       ctx.arc(CX, CY, R, 0, TAU);
       ctx.stroke();
       ctx.globalAlpha = 1;
+    }
+
+    // One cached bloom sprite, built once, drawn scaled. Never a gradient per
+    // frame per particle.
+    function burstImage() {
+      if (burstSprite) { return burstSprite; }
+      var n = 128;
+      var cv = document.createElement('canvas');
+      cv.width = n; cv.height = n;
+      var g = cv.getContext('2d');
+      var rg = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+      rg.addColorStop(0, 'rgba(255,255,255,0.95)');
+      rg.addColorStop(0.18, 'rgba(190,150,255,0.80)');
+      rg.addColorStop(0.42, 'rgba(120,110,255,0.45)');
+      rg.addColorStop(0.70, 'rgba(90,180,255,0.16)');
+      rg.addColorStop(1, 'rgba(90,180,255,0)');
+      g.fillStyle = rg;
+      g.fillRect(0, 0, n, n);
+      burstSprite = cv;
+      return cv;
     }
 
     function heatOf(st) {
@@ -1395,7 +1440,7 @@
       var pr = sim.prevR();
       var angle = pa + (s.angle - pa) * alpha;
       var rad = pr + (s.r - pr) * alpha;
-      var i, p, t;
+      var i, p, t, k;
 
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       ctx.fillStyle = COL.field;
@@ -1427,6 +1472,16 @@
       // energy cells
       for (i = 0; i < s.orbs.length; i++) { drawCell(s.orbs[i], s); }
 
+      // death: the one moment the frame is allowed to be loud
+      if (burst) {
+        var bl = clamp(burst.life, 0, 1);
+        var size = PX * (1.5 + 2.6 * (1 - bl));
+        var img = burstImage();
+        ctx.globalAlpha = Math.pow(bl, 1.35);
+        ctx.drawImage(img, burst.x - size / 2, burst.y - size / 2, size, size);
+        ctx.globalAlpha = 1;
+      }
+
       // shockwaves and pickup pulses
       for (i = 0; i < waves.length; i++) {
         p = waves[i];
@@ -1438,17 +1493,37 @@
         ctx.stroke();
       }
 
-      // exhaust trail
+      // exhaust: a chromatic trail, cool blue through violet, that separates
+      // into bands while the ship is crossing lanes and settles afterwards
       trail.push([angle, rad]);
       if (trail.length > 13) { trail.shift(); }
+      var live = s.running ? 1 : 0.25;
+      var sep = 0.7 + chroma * 3.6;
       for (i = 1; i < trail.length; i++) {
         t = i / trail.length;
-        ctx.globalAlpha = 0.26 * t * t * (s.running ? 1 : 0.25);
+        ctx.globalAlpha = 0.26 * t * t * live;
         ctx.strokeStyle = '#7fe3ff';
         ctx.lineWidth = 0.6 + 2.2 * t;
         ctx.beginPath();
         ctx.moveTo(xOf(trail[i - 1][0], trail[i - 1][1]), yOf(trail[i - 1][0], trail[i - 1][1]));
         ctx.lineTo(xOf(trail[i][0], trail[i][1]), yOf(trail[i][0], trail[i][1]));
+        ctx.stroke();
+      }
+      var CHROMA = ['#5ab4ff', '#7a6bff', '#b06bff'];
+      for (k = 0; k < 3; k++) {
+        var off = (k - 1) * sep;
+        ctx.globalAlpha = (0.20 + 0.16 * chroma) * live;
+        ctx.strokeStyle = CHROMA[k];
+        ctx.lineWidth = 1.5 + 0.9 * chroma;
+        ctx.beginPath();
+        for (i = 1; i < trail.length; i++) {
+          var ax = xOf(trail[i - 1][0], trail[i - 1][1]), ay = yOf(trail[i - 1][0], trail[i - 1][1]);
+          var bx = xOf(trail[i][0], trail[i][1]), by = yOf(trail[i][0], trail[i][1]);
+          var dx = bx - ax, dy = by - ay, dl = Math.sqrt(dx * dx + dy * dy) || 1;
+          var nx = -dy / dl * off, ny = dx / dl * off;
+          if (i === 1) { ctx.moveTo(ax + nx, ay + ny); }
+          ctx.lineTo(bx + nx, by + ny);
+        }
         ctx.stroke();
       }
 
