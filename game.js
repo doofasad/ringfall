@@ -1235,8 +1235,9 @@
         scoreX = (CX - ARENA) / 2;
         scoreSize = clamp(SIDEB * 0.34, 20, 68);
         scoreY = CY - scoreSize * 0.10;
-        bestY = CY + scoreSize * 0.72;
+        bestY = CY + scoreSize * 0.74;
         bestSize = clamp(SIDEB * 0.085, 9, 14);
+        bestX = (CX - ARENA) / 2;
         multX = (W + CX + ARENA) / 2;
         multSize = clamp(SIDEB * 0.20, 13, 30);
         multY = CY;
